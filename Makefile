@@ -8,10 +8,10 @@ export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
 V0 := docker compose -f lab/v0/compose.yaml --profile atak
 V1 := docker compose -f lab/v1/compose.yaml --profile atak
 # Usługi labu v1 bez przejętego komputera biurowego (biuro-pc ma profil `atak`).
-V1_USLUGI := fw-ot fw-it broker-lokalny cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt
+V1_USLUGI := fw-ot fw-it broker-lokalny cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt bramka
 CZAS ?= 60
 
-.PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl \
+.PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl test-bramka \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
         v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs
 
@@ -25,6 +25,7 @@ help:
 	@echo "make test-segmentacja testy segmentacji na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-pki      testy TLS/PKI na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
+	@echo "make test-bramka   testy bramki Node-RED do chmury na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -86,6 +87,11 @@ test-pki:
 test-acl:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m acl -v --junitxml=reports/junit-acl.xml
+
+# Testy bramki Node-RED do chmury labu v1 (job e2e-v1): tests/security, marker bramka; najpierw make v1-up-atak.
+test-bramka:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m bramka -v --junitxml=reports/junit-bramka.xml
 
 v0-up:
 	$(V0) up -d --build cnc-1 cnc-2 plc-odpylanie serwer cad-stacja

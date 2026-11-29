@@ -14,7 +14,8 @@ set -euo pipefail
 KAT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # lab/v1
 SEC="$KAT/secrets"
 OBRAZ="eclipse-mosquitto:2.0.22"                       # mosquitto_passwd bierzemy z obrazu brokera
-KONTA="cnc-1 cnc-2 plc-odpylanie bramka"              # konta na lokalnym brokerze A14
+# Konta: urządzenia + bramka na A14, bramka + konsument chmury (klient z internetu) na A09.
+KONTA="cnc-1 cnc-2 plc-odpylanie bramka chmura-monitor"
 
 [[ "${1:-}" == "--force" ]] && rm -rf "$SEC"
 
@@ -43,6 +44,7 @@ mosquitto_passwd -b /sec/passwd cnc-2 "$CNC_2_PASS"
 mosquitto_passwd -b /sec/passwd plc-odpylanie "$PLC_ODPYLANIE_PASS"
 mosquitto_passwd -b /sec/passwd bramka "$BRAMKA_PASS"
 mosquitto_passwd -c -b /sec/chmura_passwd bramka "$BRAMKA_PASS"
+mosquitto_passwd -b /sec/chmura_passwd chmura-monitor "$CHMURA_MONITOR_PASS"
 chmod 644 /sec/passwd /sec/chmura_passwd
 EOSH
 
