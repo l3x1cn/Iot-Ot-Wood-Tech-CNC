@@ -13,6 +13,8 @@ Adresujemy po IP: biuro i strefy OT są w różnych sieciach Dockera, więc DNS 
 Uruchomienie: make v1-up-atak, potem make test-segmentacja.
 """
 
+import time
+
 import pytest
 
 pytestmark = pytest.mark.segmentacja
@@ -51,9 +53,19 @@ def test_telemetria_nie_idzie_do_chmury(v1):
 
 
 def test_cad_wysyla_gcode_na_obrabiarki(v1):
-    """Kanał C01: stacja CAD wysyła G-code na obrabiarki przez zaporę OT (jedyne źródło na 8080)."""
-    wczytane = v1.logi("cnc-1").count("program_wczytany") + v1.logi("cnc-2").count("program_wczytany")
-    assert wczytane > 0, "żadna obrabiarka nie odebrała programu ze stacji CAD przez zaporę OT"
+    """Kanał C01: stacja CAD wysyła G-code na obrabiarki przez zaporę OT (jedyne źródło na 8080).
+
+    Stacja CAD wysyła cyklicznie (co OKRES/2 s), a po przejściu MQTT na TLS (T10) serwer HTTP
+    obrabiarki startuje chwilę po połączeniu z brokerem, więc czekamy na pierwszy wczytany program
+    (do 90 s) zamiast próbkować raz — inaczej pierwsza próba CAD trafia w okno, gdy :8080 nie słucha.
+    """
+    koniec = time.monotonic() + 90
+    while True:
+        wczytane = v1.logi("cnc-1").count("program_wczytany") + v1.logi("cnc-2").count("program_wczytany")
+        if wczytane > 0:
+            break
+        assert time.monotonic() < koniec, "żadna obrabiarka nie odebrała programu ze stacji CAD przez zaporę OT"
+        time.sleep(3)
 
 
 # --- Segmentacja: z biura nie ma drogi do OT ani do chmury (odwrotność słabości v0) -------------
