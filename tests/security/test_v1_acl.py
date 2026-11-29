@@ -47,12 +47,14 @@ _POLACZENIE = textwrap.dedent("""
 # Sonda dostarczenia: subskrybent (argv 1-2) i wydawca (argv 3-4) na temacie (argv 5). Po CONNACK wydawcy
 # publikuje raz; wypisuje RECEIVED, jeśli subskrybent dostał wiadomość, inaczej BLOCKED (ACL zapisu/odczytu).
 _DOSTARCZENIE = textwrap.dedent("""
-    import paho.mqtt.client as mqtt, time, sys
+    import paho.mqtt.client as mqtt, time, sys, os
     su, sp, pu, pp, temat = sys.argv[1:6]
     got = {'v': False}; subd = {'v': False}; pcon = {'v': False}
+    marker = f'ACL-PROBE-{os.getpid()}-{time.time_ns()}'.encode()
     s = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='sub')
     s.tls_set(ca_certs='/certs/ca.crt'); s.username_pw_set(su, sp)
-    def on_msg(c, u, m): got['v'] = True
+    def on_msg(c, u, m):
+        if m.payload == marker: got['v'] = True
     def on_sub(c, u, mid, rc, p): subd['v'] = True
     def on_con_s(c, u, f, rc, p): c.subscribe(temat, qos=1)
     s.on_message = on_msg; s.on_subscribe = on_sub; s.on_connect = on_con_s
@@ -68,7 +70,7 @@ _DOSTARCZENIE = textwrap.dedent("""
     for _ in range(100):
         if pcon['v']: break
         time.sleep(0.05)
-    p.publish(temat, 'x', qos=1).wait_for_publish(5)
+    p.publish(temat, marker, qos=1).wait_for_publish(5)
     for _ in range(60):
         if got['v']: break
         time.sleep(0.05)
