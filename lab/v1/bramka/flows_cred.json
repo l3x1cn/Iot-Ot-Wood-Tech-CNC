@@ -1,0 +1,10 @@
+{
+  "br_a14": {
+    "user": "${MQTT_USER}",
+    "password": "${MQTT_PASSWORD}"
+  },
+  "br_a09": {
+    "user": "${MQTT_USER}",
+    "password": "${MQTT_PASSWORD}"
+  }
+}
