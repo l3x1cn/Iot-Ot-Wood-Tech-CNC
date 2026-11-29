@@ -84,8 +84,10 @@ def test_segmentacja_modbus_plc_niedostepny_z_biura(v1):
 
 
 def test_segmentacja_lokalny_broker_niedostepny_z_biura(v1):
-    """Lokalny broker A14 w strefie operacji nie przyjmuje połączeń z biura."""
-    wynik = v1.exec("biuro-pc", "mosquitto_sub", "-h", BROKER_LOKALNY, "-t", "#", "-C", "1", "-W", "5", timeout=20)
+    """Lokalny broker A14 w strefie operacji nie przyjmuje połączeń z biura (TLS, port 8883)."""
+    wynik = v1.exec(
+        "biuro-pc", "mosquitto_sub", "-h", BROKER_LOKALNY, "-p", "8883", "-t", "#", "-C", "1", "-W", "5", timeout=20
+    )
     assert wynik.returncode != 0, "z biura wciąż da się czytać lokalny broker A14"
 
 

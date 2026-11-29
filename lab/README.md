@@ -117,7 +117,7 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 
 Zapory adresem interfejsu kończą każdą strefę: fw-ot ma .254 w Z1–Z4 i .253 w Z5, fw-it .254 w Z5/Z6 i
 203.0.113.2 w Z8. Kanały zrealizowane w labie: CAD → obrabiarki (G-code 8080), obrabiarki i PLC →
-lokalny broker A14 (MQTT 1883), bramka IDMZ → A14 oraz → chmura (T12), biuro → internet (443/587/993).
+lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 oraz → chmura (T12), biuro → internet (443/587/993).
 
 ### Co zmienia się względem v0
 
@@ -126,5 +126,6 @@ lokalny broker A14 (MQTT 1883), bramka IDMZ → A14 oraz → chmura (T12), biuro
 3. Z przejętego biura nie ma już drogi do obrabiarek (8080), serwera projektów (80), PLC (Modbus 502)
    ani do lokalnego i chmurowego brokera MQTT — potwierdzają to testy odwrotne do słabości v0.
 
-Na razie (do T10) MQTT działa jawnie na 1883 i broker jest anonimowy — jak w v0. TLS daje T10, konta i ACL
-daje T11, a bramkę Node-RED z IDMZ do chmury T12.
+MQTT działa tylko po TLS na 8883 (T10): brokery mają certyfikaty z własnego CA (`lab/v1/certs/`, generuje je
+`make v1-certs`; klucze prywatne nie trafiają do repo), a klienci weryfikują broker po CA. Konta i ACL daje
+T11, a bramkę Node-RED z IDMZ do chmury T12.

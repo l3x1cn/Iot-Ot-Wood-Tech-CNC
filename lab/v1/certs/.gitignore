@@ -1,0 +1,6 @@
+# Certyfikaty i klucze TLS brokerów generujemy lokalnie (make v1-certs); nie trafiają do repo.
+# Klucze prywatne łapie dodatkowo reguła *.key z głównego .gitignore oraz bramka `make gitleaks`.
+ca/
+broker-lokalny/
+chmura-mqtt/
+*.srl
