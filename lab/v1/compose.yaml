@@ -187,12 +187,12 @@ services:
         ip route replace default via 10.10.35.254 &&
         mkdir -p /data/certs &&
         cp /config/flows.json /config/flows_cred.json /config/settings.js /data/ &&
-        cp /config/ca.crt /data/certs/ca.crt &&
+        cp /certs/ca.crt /data/certs/ca.crt &&
         exec node-red --userDir /data --settings /data/settings.js
     env_file: [./secrets/bramka.env]   # MQTT_USER/MQTT_PASSWORD konta bramki (T11/T12, poza repo)
     volumes:
       - ./bramka:/config:ro                       # flows.json, flows_cred.json, settings.js
-      - ./certs/ca/ca.crt:/config/ca.crt:ro       # CA do weryfikacji obu brokerów po TLS
+      - ./certs/ca/ca.crt:/certs/ca.crt:ro        # CA do weryfikacji obu brokerów po TLS (poza /config ro)
     networks: { z5-idmz: { ipv4_address: 10.10.35.15 } }
     depends_on: [fw-ot, fw-it, broker-lokalny, chmura-mqtt]
     mem_limit: 320m
