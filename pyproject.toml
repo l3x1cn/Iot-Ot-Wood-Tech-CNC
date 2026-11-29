@@ -27,6 +27,7 @@ addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [
     "security: test bezpieczeństwa na działającym labie v0 (tests/security, `make test-security`)",
     "segmentacja: test segmentacji na działającym labie v1 (tests/security, `make test-segmentacja`)",
+    "pki: test TLS/PKI na działającym labie v1 (tests/security, `make test-pki`)",
 ]
 
 [tool.ruff]
