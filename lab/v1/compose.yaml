@@ -9,8 +9,9 @@
 # - ruch między strefami idzie tylko przez zaporę: hosty mają trasę domyślną przez swój interfejs
 #   zapory, a Docker izoluje mosty, więc host nie przełoży pakietu między strefami z pominięciem zapory.
 #
-# MQTT działa tylko po TLS na 8883 (T10): brokery A14 i w chmurze mają certy z własnego CA z lab/v1/certs,
-# a klienci weryfikują je po CA. Konta i ACL daje T11, bramkę Node-RED do chmury T12.
+# MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery A14 i w chmurze mają
+# certy z własnego CA (lab/v1/certs), a hasła i pliki haseł generuje make v1-passwd (lab/v1/secrets, poza
+# repo); każde urządzenie publikuje i czyta tylko swoje tematy. Bramkę Node-RED do chmury daje T12.
 # Kanały C05/C06/C08/C10 dotyczą aktywów poza symulacją.
 #
 # Uruchomienie: make v1-up (lab) albo make v1-up-atak (z komputerem biurowym do testów segmentacji).
@@ -90,6 +91,8 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/broker-lokalny:/mosquitto/certs:ro
+      - ./secrets/passwd:/mosquitto/secrets/passwd:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
     networks:
       z4-operacje: { ipv4_address: 10.10.30.14 }
     mem_limit: 32m
@@ -100,6 +103,7 @@ services:
     hostname: cnc-1
     command: ["python", "-m", "wtsim.cnc"]
     environment: { BRAMA: 10.10.11.254, CNC_ID: cnc-1, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
+    env_file: [./secrets/cnc-1.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.11 } }
     depends_on: [fw-ot, broker-lokalny]
 
@@ -108,6 +112,7 @@ services:
     hostname: cnc-2
     command: ["python", "-m", "wtsim.cnc"]
     environment: { BRAMA: 10.10.11.254, CNC_ID: cnc-2, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
+    env_file: [./secrets/cnc-2.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.12 } }
     depends_on: [fw-ot, broker-lokalny]
 
@@ -116,6 +121,7 @@ services:
     hostname: plc-odpylanie
     command: ["python", "-m", "wtsim.plc"]
     environment: { BRAMA: 10.10.12.254, PLC_ID: plc-odpylanie, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
+    env_file: [./secrets/plc-odpylanie.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z2-odpylanie: { ipv4_address: 10.10.12.21 } }
     depends_on: [fw-ot, broker-lokalny]
 
@@ -153,6 +159,8 @@ services:
     volumes:
       - ./mosquitto/chmura.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/chmura-mqtt:/mosquitto/certs:ro
+      - ./secrets/chmura_passwd:/mosquitto/secrets/chmura_passwd:ro
+      - ./mosquitto/chmura-acl:/mosquitto/config/chmura-acl:ro
     networks: { z8-internet: { ipv4_address: 203.0.113.10 } }
     mem_limit: 32m
     restart: unless-stopped
