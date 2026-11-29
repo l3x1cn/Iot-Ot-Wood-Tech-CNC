@@ -1,0 +1,5 @@
+# ACL brokera MQTT „w chmurze" A09 (lab v1, T11). allow_anonymous wyłączone.
+# Jedynym klientem jest bramka Node-RED z IDMZ (A15, T12): publikuje dane wybrane i zagregowane.
+# Do chmury nie trafia nic poza tym, co prześle bramka — komendy z chmury nie mają tu żadnej reguły.
+user bramka
+topic write wood-tech/chmura/#

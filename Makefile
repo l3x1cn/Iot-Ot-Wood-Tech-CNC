@@ -11,9 +11,9 @@ V1 := docker compose -f lab/v1/compose.yaml --profile atak
 V1_USLUGI := fw-ot fw-it broker-lokalny cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt
 CZAS ?= 60
 
-.PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki \
+.PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-up v1-up-atak v1-down v1-status v1-logs
+        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -24,6 +24,7 @@ help:
 	@echo "make test-security testy bezpieczenstwa na dzialajacym labie v0 (najpierw make v0-up-atak)"
 	@echo "make test-segmentacja testy segmentacji na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-pki      testy TLS/PKI na dzialajacym labie v1 (najpierw make v1-up-atak)"
+	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -35,6 +36,7 @@ help:
 	@echo "make v0-analiza    nagranie v0 ze scenariuszem ataku z biura i zrzuty tshark do evidence/etap-3/ (ok. 2 min)"
 	@echo "make v0-down       zatrzymuje i usuwa kontenery i sieci labu v0"
 	@echo "make v1-certs      wlasne CA i certy TLS brokerow MQTT labu v1 (klucze zostaja lokalnie)"
+	@echo "make v1-passwd     konta urzadzen i hasla MQTT labu v1 (ACL; hasla zostaja lokalnie)"
 	@echo "make v1-up         lab v1 (siec zabezpieczona): strefy, dwie zapory nftables, lokalny broker"
 	@echo "make v1-up-atak    jak v1-up, plus przejety komputer biurowy w strefie biura (biuro-pc)"
 	@echo "make v1-status     kontenery i zuzycie pamieci labu v1"
@@ -80,6 +82,11 @@ test-pki:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m pki -v --junitxml=reports/junit-pki.xml
 
+# Testy kont i ACL MQTT labu v1 (job e2e-v1): tests/security, marker acl; najpierw make v1-up-atak.
+test-acl:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m acl -v --junitxml=reports/junit-acl.xml
+
 v0-up:
 	$(V0) up -d --build cnc-1 cnc-2 plc-odpylanie serwer cad-stacja
 
@@ -94,10 +101,15 @@ v0-down:
 v1-certs:
 	@bash lab/v1/certs/gen-certs.sh
 
-v1-up: v1-certs
+# Konta urzadzen i hasla MQTT labu v1 (T11, ACL): generowane skryptem (mosquitto_passwd z obrazu brokera).
+# Idempotentne; hasla i pliki hasel zostaja lokalnie (lab/v1/secrets, .gitignore, bramka gitleaks).
+v1-passwd:
+	@bash lab/v1/gen-secrets.sh
+
+v1-up: v1-certs v1-passwd
 	$(V1) up -d --build $(V1_USLUGI)
 
-v1-up-atak: v1-certs
+v1-up-atak: v1-certs v1-passwd
 	$(V1) up -d --build
 
 v1-down:

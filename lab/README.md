@@ -126,6 +126,7 @@ lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 oraz → chmura (T12), 
 3. Z przejętego biura nie ma już drogi do obrabiarek (8080), serwera projektów (80), PLC (Modbus 502)
    ani do lokalnego i chmurowego brokera MQTT — potwierdzają to testy odwrotne do słabości v0.
 
-MQTT działa tylko po TLS na 8883 (T10): brokery mają certyfikaty z własnego CA (`lab/v1/certs/`, generuje je
-`make v1-certs`; klucze prywatne nie trafiają do repo), a klienci weryfikują broker po CA. Konta i ACL daje
-T11, a bramkę Node-RED z IDMZ do chmury T12.
+MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery mają certyfikaty z własnego CA
+(`lab/v1/certs/`, `make v1-certs`), a konta i hasła generuje `make v1-passwd` (`lab/v1/secrets/`) — klucze i
+hasła nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (plik `lab/v1/mosquitto/acl`),
+a bramka A15 tylko czyta. Bramkę Node-RED z IDMZ do chmury daje T12.

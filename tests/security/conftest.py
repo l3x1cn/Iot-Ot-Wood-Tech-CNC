@@ -40,3 +40,18 @@ def v1() -> Lab:
     if "biuro-pc" not in wynik.stdout.split():
         pytest.fail("lab v1 nie działa: najpierw make v1-up-atak")
     return lab
+
+
+@pytest.fixture
+def konto_mqtt():
+    """Czyta konto MQTT (użytkownik, hasło) z wygenerowanego pliku sekretu labu v1 (lab/v1/secrets, poza repo)."""
+
+    def czytaj(nazwa: str) -> tuple[str, str]:
+        plik = KORZEN / "lab" / "v1" / "secrets" / f"{nazwa}.env"
+        dane = {}
+        for linia in plik.read_text().splitlines():
+            klucz, _, wartosc = linia.partition("=")
+            dane[klucz.strip()] = wartosc.strip()
+        return dane["MQTT_USER"], dane["MQTT_PASSWORD"]
+
+    return czytaj
