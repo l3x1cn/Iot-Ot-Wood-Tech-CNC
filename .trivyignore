@@ -4,4 +4,7 @@
 # router i biuro-pc z założenia działają jako root: router zarządza nftables i trasami, a biuro-pc
 # to narzędzia atakującego (tcpdump, arpspoof). Obraz sim startuje jako root tylko po to, żeby ustawić
 # trasę przez router labu, i zaraz potem przechodzi na użytkownika sim (UID 10001, wtsim/brama.py).
+# Bramka Node-RED (A15, T12) startuje jako root, by ustawić trasy przez obie zapory; obraz Node-RED
+# nie ma helpera do zrzutu uprawnień (brak su-exec/gosu), więc proces zostaje rootem — ograniczenia:
+# jeden dokładany capability (NET_ADMIN), konfiguracja montowana read-only, edytor i API admina wyłączone.
 DS-0002

@@ -165,6 +165,39 @@ services:
     mem_limit: 32m
     restart: unless-stopped
 
+  # A15: bramka Node-RED w IDMZ (Z5). Czyta lokalny broker A14 (C07, tylko wybrane tematy odczytu),
+  # wybiera i upraszcza pola, a wynik publikuje do brokera w chmurze A09 (C09 przez fw-it). Nie
+  # subskrybuje chmury (F07), więc z chmury nie ma drogi powrotnej do OT. Konto `bramka` ma w ACL tylko
+  # odczyt na A14 i zapis do wood-tech/chmura/# na A09. Hasło wstrzykuje env_file (poza repo), a dane
+  # logowania w przepływie to ${ENV} w flows_cred.json (bez sekretów w repo, credentialSecret:false).
+  # NET_ADMIN i user 0:0 są tylko po to, by ustawić trasy przez obie zapory: do Z4 (A14) przez fw-ot,
+  # domyślną (chmura) przez fw-it. Obraz Node-RED nie ma helpera do zrzutu uprawnień (brak su-exec/gosu),
+  # więc proces działa jako root w kontenerze — dopuszczalne w labie: dokładany jest tylko jeden
+  # capability, konfiguracja montowana tylko do odczytu, edytor i API admina wyłączone (settings.js).
+  bramka:
+    image: nodered/node-red:4.0.9
+    hostname: bramka
+    user: "0:0"
+    cap_add: [NET_ADMIN]
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        ip route add 10.10.30.0/24 via 10.10.35.253 &&
+        ip route replace default via 10.10.35.254 &&
+        mkdir -p /data/certs &&
+        cp /config/flows.json /config/flows_cred.json /config/settings.js /data/ &&
+        cp /config/ca.crt /data/certs/ca.crt &&
+        exec node-red --userDir /data --settings /data/settings.js
+    env_file: [./secrets/bramka.env]   # MQTT_USER/MQTT_PASSWORD konta bramki (T11/T12, poza repo)
+    volumes:
+      - ./bramka:/config:ro                       # flows.json, flows_cred.json, settings.js
+      - ./certs/ca/ca.crt:/config/ca.crt:ro       # CA do weryfikacji obu brokerów po TLS
+    networks: { z5-idmz: { ipv4_address: 10.10.35.15 } }
+    depends_on: [fw-ot, fw-it, broker-lokalny, chmura-mqtt]
+    mem_limit: 320m
+    restart: unless-stopped
+
   # Przejęty komputer biurowy w strefie biura. Uruchamiany tylko z profilem `atak`: make v1-up-atak.
   # Służy do testów segmentacji: z biura nie ma drogi do stref OT ani do brokera w chmurze.
   biuro-pc:

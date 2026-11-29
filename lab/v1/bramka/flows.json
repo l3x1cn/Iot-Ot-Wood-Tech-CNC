@@ -1,0 +1,161 @@
+[
+  {
+    "id": "f_bramka",
+    "type": "tab",
+    "label": "Bramka IDMZ A15",
+    "disabled": false,
+    "info": "Czyta lokalny broker A14, wybiera dane i publikuje do chmury A09 (T12)."
+  },
+  {
+    "id": "tls_ca",
+    "type": "tls-config",
+    "name": "CA labu",
+    "cert": "",
+    "key": "",
+    "ca": "/data/certs/ca.crt",
+    "certname": "",
+    "keyname": "",
+    "caname": "ca.crt",
+    "servername": "",
+    "verifyservercert": true,
+    "alpnprotocol": ""
+  },
+  {
+    "id": "br_a14",
+    "type": "mqtt-broker",
+    "name": "A14 lokalny",
+    "broker": "10.10.30.14",
+    "port": "8883",
+    "clientid": "bramka-a15",
+    "autoConnect": true,
+    "usetls": true,
+    "tls": "tls_ca",
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthRetain": "false",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closeQos": "0",
+    "closeRetain": "false",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willRetain": "false",
+    "willPayload": "",
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "br_a09",
+    "type": "mqtt-broker",
+    "name": "A09 chmura",
+    "broker": "203.0.113.10",
+    "port": "8883",
+    "clientid": "bramka-a15-chmura",
+    "autoConnect": true,
+    "usetls": true,
+    "tls": "tls_ca",
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthRetain": "false",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closeQos": "0",
+    "closeRetain": "false",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willRetain": "false",
+    "willPayload": "",
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "in_tele",
+    "type": "mqtt in",
+    "z": "f_bramka",
+    "name": "telemetria CNC",
+    "topic": "wood-tech/hala1/+/telemetria",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "br_a14",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "fn_filtr"
+      ]
+    ]
+  },
+  {
+    "id": "in_stan",
+    "type": "mqtt in",
+    "z": "f_bramka",
+    "name": "stan odpylania",
+    "topic": "wood-tech/hala1/odpylanie/stan",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "br_a14",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 160,
+    "y": 160,
+    "wires": [
+      [
+        "fn_filtr"
+      ]
+    ]
+  },
+  {
+    "id": "fn_filtr",
+    "type": "function",
+    "z": "f_bramka",
+    "name": "filtruj i wybierz",
+    "func": "const p = msg.payload;\nif (p === null || typeof p !== 'object') { return null; }\nlet wybrane, temat;\nif (msg.topic.endsWith('/telemetria')) {\n    // Telemetria obrabiarki: do chmury idą tylko wybrane pola (bez G-code, sha256, pozycji osi).\n    wybrane = { cnc: p.cnc, program: p.program, pracuje: p.pracuje, prad_A: p.prad_A, temperatura_C: p.temperatura_C };\n    temat = 'wood-tech/chmura/hala1/' + p.cnc + '/telemetria';\n} else {\n    // Stan odpylania: do chmury wybrane pola bezpieczeństwa (pył, podciśnienie, wentylator).\n    wybrane = { plc: p.plc, pyl_mg_m3: p.pyl_mg_m3, podcisnienie_Pa: p.podcisnienie_Pa, wentylator: p.wentylator };\n    temat = 'wood-tech/chmura/hala1/odpylanie/stan';\n}\nwybrane.ts = new Date().toISOString();\nwybrane.zrodlo = 'bramka-a15';\nmsg.payload = wybrane;\nmsg.topic = temat;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 130,
+    "wires": [
+      [
+        "out_chmura"
+      ]
+    ]
+  },
+  {
+    "id": "out_chmura",
+    "type": "mqtt out",
+    "z": "f_bramka",
+    "name": "do chmury A09",
+    "topic": "",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "br_a09",
+    "x": 650,
+    "y": 130,
+    "wires": []
+  }
+]

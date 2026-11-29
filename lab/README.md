@@ -93,6 +93,7 @@ make v1-up          # albo make v1-up-atak: z przejętym komputerem biurowym (bi
 make v1-status      # kontenery i pamięć
 make v1-logs        # logi symulatorów (JSON)
 make test-segmentacja  # testy: dozwolone kanały działają, z biura nie ma drogi do OT (najpierw v1-up-atak)
+make test-bramka       # testy: bramka Node-RED filtruje telemetrię do chmury (najpierw v1-up-atak)
 make v1-down
 ```
 
@@ -111,13 +112,13 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 | Z1 komórka CNC | 10.10.11.0/24 | `cnc-1` .11, `cnc-2` .12 |
 | Z2 odpylanie | 10.10.12.0/24 | `plc-odpylanie` .21 |
 | Z4 operacje | 10.10.30.0/24 | `broker-lokalny` (A14) .14, `serwer` .31, `cad-stacja` .41 |
-| Z5 IDMZ | 10.10.35.0/24 | bramka Node-RED A15 dochodzi w T12 |
+| Z5 IDMZ | 10.10.35.0/24 | `bramka` Node-RED (A15) .15 — filtruje telemetrię do chmury |
 | Z6 biuro | 10.10.40.0/24 | `biuro-pc` .66 (przejęty, tylko profil `atak`) |
 | Z8 internet/chmura | 203.0.113.0/24 | `chmura-mqtt` .10 |
 
 Zapory adresem interfejsu kończą każdą strefę: fw-ot ma .254 w Z1–Z4 i .253 w Z5, fw-it .254 w Z5/Z6 i
 203.0.113.2 w Z8. Kanały zrealizowane w labie: CAD → obrabiarki (G-code 8080), obrabiarki i PLC →
-lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 oraz → chmura (T12), biuro → internet (443/587/993).
+lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 (C07) oraz → chmura (C09), biuro → internet (443/587/993).
 
 ### Co zmienia się względem v0
 
@@ -129,4 +130,11 @@ lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 oraz → chmura (T12), 
 MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery mają certyfikaty z własnego CA
 (`lab/v1/certs/`, `make v1-certs`), a konta i hasła generuje `make v1-passwd` (`lab/v1/secrets/`) — klucze i
 hasła nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (plik `lab/v1/mosquitto/acl`),
-a bramka A15 tylko czyta. Bramkę Node-RED z IDMZ do chmury daje T12.
+a bramka A15 tylko czyta.
+
+Bramka Node-RED A15 w IDMZ (T12) jest jedynym wyjściem danych produkcyjnych do chmury: czyta lokalny broker
+A14 (konto tylko do odczytu), wybiera i upraszcza pola telemetrii (odcina m.in. `sha256` i geometrię toru)
+i publikuje wynik do brokera w chmurze A09 pod tematem `wood-tech/chmura/...`. Nie subskrybuje chmury (F07),
+więc z chmury nie ma drogi powrotnej do OT. Przepływ konfigurują pliki w `lab/v1/bramka/` (`flows.json`,
+`settings.js` bez edytora i API admina, `flows_cred.json` z `${ENV}` zamiast haseł). NET_ADMIN służy tylko
+do ustawienia tras przez obie zapory. Testy: `make test-bramka`.
