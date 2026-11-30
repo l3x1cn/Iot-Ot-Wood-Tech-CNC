@@ -19,6 +19,7 @@ import random
 from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
+from wtsim import zdrowie
 from wtsim.wspolne import klient_mqtt, log
 
 PLC_ID = os.environ.get("PLC_ID", "plc-odpylanie")
@@ -65,6 +66,7 @@ async def proces(pamiec) -> None:
             "pyl_mg_m3": round(pyl, 1),
         }
         klient.publish(f"{PREFIKS}/odpylanie/stan", json.dumps(stan), qos=0)
+        zdrowie.zglos(klient.is_connected())
         if pyl > 50:
             log(PLC_ID, "alarm_stezenie_pylu", pyl_mg_m3=round(pyl, 1))
         await asyncio.sleep(1.0)

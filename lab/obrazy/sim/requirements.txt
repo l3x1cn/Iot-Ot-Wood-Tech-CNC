@@ -1,3 +1,4 @@
+cryptography==50.0.2
 paho-mqtt==2.2.0
 pymodbus==3.16.2
 pyroute2==0.9.7

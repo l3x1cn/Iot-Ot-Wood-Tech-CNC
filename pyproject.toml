@@ -3,8 +3,9 @@ name = "iot-ot-wood-tech-cnc"
 version = "0.1.0"
 description = "Cyber-Ochrona IoT/OT: symulowana fabryka mebli Wood-Tech CNC"
 requires-python = "==3.13.*"
-# Te same wersje co w lab/obrazy/sim/requirements.txt (obraz symulatorów): zmieniaj razem.
+# Zależności obrazu symulatorów (lab/obrazy/sim): obraz instaluje je z uv.lock.
 dependencies = [
+    "cryptography==50.0.2",
     "paho-mqtt==2.2.0",
     "pymodbus==3.16.2",
     "pyroute2==0.9.7",
