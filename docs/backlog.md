@@ -45,7 +45,7 @@ STRIDE, MITRE ATT&CK for ICS, kontrolowany eksperyment. Oddanie: macierz zagroż
 |---|---|---|---|
 | [T15](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/17) STRIDE i MITRE ATT&CK for ICS | Macierz zagrożeń dla przepływów z DFD z mapowaniem na techniki ATT&CK for ICS i kontrolami w v1. | [T04](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/6) | zamknięte |
 | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18) Eksperyment: Tampering G-code | Kontrolowana modyfikacja G-code w locie w v0 i ten sam test w v1. | [T02](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/4), [T09](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/11) | zamknięte |
-| [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) Logi incydentu | Obserwowalne ślady incydentu jako baza pod AI. | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18) | do zrobienia |
+| [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) Logi incydentu | Obserwowalne ślady incydentu jako baza pod AI. | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18) | zamknięte |
 | [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20) Sprawozdanie Etapu 4 | Sprawozdanie cząstkowe Etapu 4 dla prowadzącego. | [T15](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/17), [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18), [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) | do zrobienia |
 
 ## Etap 5 · Edge AI

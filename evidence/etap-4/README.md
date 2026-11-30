@@ -56,3 +56,49 @@ od strony biura (pozycja B), ale nie usuwa przyczyny: kanał C01 wciąż jest ja
 atakujący w strefie OT (pozycja C) nadal podmienia program. Zatrzyma to dopiero kontrola integralności
 G-code (KP01: podpis/HMAC stacji CAD i kanał szyfrowany). Zaobserwowany rozjazd SHA między `program_wyslany`
 a `program_wczytany` jest też punktem wyjścia do logów incydentu (T17).
+
+## T17 · Logi incydentu: ślady podmiany G-code jako baza pod AI
+
+Ślady incydentu z T16 ze wszystkich źródeł, które w labie widzą obrabiarkę, kanał C01 i strefę Z1, ułożone w
+jedną oś czasu. Incydent to pozycja C z T16 (lab `v1`, przejęte urządzenie `atakujacy-z1` w strefie Z1), bo
+tylko ona nadal się udaje w sieci zabezpieczonej, więc to ją musi wykryć detektor z Etapu 5. Przebieg ma okres
+normalnej pracy przed atakiem (ok. 100 s), atak (90 s) i powrót do normy (ok. 110 s). Opis metody i wskaźników:
+[docs/eksperymenty/t17-logi-incydentu.md](../../docs/eksperymenty/t17-logi-incydentu.md).
+
+```bash
+make v1-down
+make t17           # ok. 6 min: incydent, zbieranie śladów, oś czasu, zatrzymanie labu
+make t17-os-czasu  # oś czasu od nowa z plików t17-* (bez labu)
+```
+
+### Pliki
+
+| Plik | Co widać | Fragment w pliku |
+|---|---|---|
+| `t17-z1-komorka.pcap` | ruch strefy Z1 przez cały przebieg: legalne programy od stacji CAD przez zaporę, zatrucie ARP i program wgrywany przez proxy atakującego | — |
+| `t17-pcap-arp.tsv` | wyciąg tshark z nagrania: odpowiedzi ARP (czas, MAC nadawcy, ogłaszany adres, adresat); atakujący ogłasza adresy zapory i obrabiarki | `10.10.11.254` |
+| `t17-pcap-http.tsv` | wyciąg tshark z nagrania: żądania `POST /program` (czas, MAC, nadawca, odbiorca, długość); w czasie ataku nadawcą jest proxy atakującego | `/program`, `10.10.11.66` |
+| `t17-logi-cnc-1.jsonl` | log JSON obrabiarki cnc-1: wczytane programy z nadawcą i SHA-256, przeciążenie wrzeciona, koniec programu | `program_wczytany`, `10.10.11.66`, `przeciazenie_wrzeciona` |
+| `t17-logi-cad-stacja.jsonl` | log JSON stacji CAD: wysłane programy z SHA-256 i odpowiedzią obrabiarki, w której w czasie ataku wraca inny skrót | `program_wyslany` |
+| `t17-logi-broker.txt` | log lokalnego brokera A14: połączenia klientów MQTT po TLS (atak nie dotyka MQTT, broker niesie tylko skutek w telemetrii) | `New client connected`, `bramka` |
+| `t17-telemetria.tsv` | surowa telemetria wszystkich obrabiarek z brokera A14 (czas brokera, temat, JSON), subskrypcja kontem `bramka` tylko do odczytu | `wood-tech/hala1/cnc-1/telemetria`, `prad_A` |
+| `t17-telemetria-cnc.csv` | ta sama telemetria jako tabela z etykietą `normalny`/`atak` (praca na podmienionym programie): dane pod model TinyML w Etapie 5 | `ts,cnc,pracuje`, `atak` |
+| `t17-arp.txt` | migawki tablic sąsiadów zapory fw-ot i obrabiarki cnc-1 przed, w trakcie i po ataku; w trakcie adres zapory ma MAC atakującego | `w trakcie ataku`, `/proc/net/arp` |
+| `t17-zapora-fw-ot.txt` | migawki reguł `forward` zapory fw-ot z licznikami: atak wewnątrz strefy Z1 nie przechodzi przez zaporę, więc licznik drop prawie nie rośnie | `fw-ot drop`, `counter packets` |
+| `t17-konsola-atakujacego.txt` | konsola narzędzia AiTM z czasem UTC: start, każda podmiana, koniec (punkt odniesienia osi czasu, nie ślad po stronie ofiary) | `[podmiana]`, `F9000` |
+| `t17-os-czasu.md` | oś czasu incydentu i tabela wskaźników W1–W4 z chwilą pierwszego wystąpienia i opóźnieniem od startu ataku | `## Wskaźniki incydentu`, `## Oś czasu` |
+| `t17-zdarzenia.jsonl` | te same zdarzenia jako JSON (czas, źródło, zdarzenie, opis, wskaźnik, dane): wejście dla dashboardu T27 | `"wskaznik": "W1"`, `"wskaznik": "W4"` |
+
+### Wskaźniki incydentu
+
+| Kod | Wskaźnik | Źródło | Jak wykryć |
+|---|---|---|---|
+| W1 | zatrucie ARP w strefie Z1 | `t17-pcap-arp.tsv`, `t17-arp.txt` | adres IP ogłaszany przez dwa MAC albo jeden MAC dla kilku adresów; zmiana MAC zapory w tablicy obrabiarki |
+| W2 | program od nadawcy spoza conduitu K1 | `t17-logi-cnc-1.jsonl`, `t17-pcap-http.tsv` | `POST /program` od innego adresu niż stacja CAD 10.10.30.41 |
+| W3 | rozjazd SHA-256 programu | `t17-logi-cad-stacja.jsonl`, `t17-logi-cnc-1.jsonl` | stacja CAD wysłała legalny skrót, obrabiarka wczytała i potwierdziła inny |
+| W4 | przeciążenie wrzeciona | `t17-logi-cnc-1.jsonl`, `t17-telemetria.tsv` | prąd wrzeciona powyżej 20 A (podmieniony posuw F9000 na głębokim przejściu) |
+
+W1 i W2 widać w sieci i u ofiar zanim maszyna zacznie skrawać, W3 w chwili wgrania programu, a W4 dopiero
+w skutku fizycznym. Zapora fw-ot i broker A14 nie mają wskaźnika: atak nie przechodzi przez zaporę i nie
+dotyka MQTT. Detektor z Etapu 5 uczy się na `t17-telemetria-cnc.csv` (W4 i kształt prądu), a W1–W3 to reguły
+dla dashboardu bezpieczeństwa (T27).

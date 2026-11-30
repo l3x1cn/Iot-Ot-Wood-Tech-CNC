@@ -14,7 +14,7 @@ CZAS ?= 60
 .PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl test-bramka \
         test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16
+        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -30,6 +30,8 @@ help:
 	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
 	@echo "make test-tampering-v1 T16: ten sam atak z biura nieudany w v1 (najpierw make v1-up-atak)"
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min)"
+	@echo "make t17           T17: incydent z wnetrza Z1 w v1, slady ze wszystkich zrodel i os czasu w evidence/etap-4/ (ok. 6 min)"
+	@echo "make t17-os-czasu  T17: os czasu od nowa z plikow t17-* w evidence/etap-4/ (bez labu)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -199,3 +201,15 @@ v0-analiza:
 # muszą być wyłączone (make v0-down v1-down); skrypt zatrzymuje je na końcu.
 t16:
 	@bash scripts/eksperyment_t16.sh
+
+# Logi incydentu T17: incydent z T16 (podmiana G-code z wnętrza strefy Z1, lab v1) z okresem normalnej pracy
+# przed i po ataku. Ślady obrabiarki, stacji CAD, brokera A14 (log i telemetria), zapory fw-ot, tablic ARP
+# i nagrania strefy Z1, a z nich oś czasu i telemetria z etykietą pod AI (Etap 5). Wynik: evidence/etap-4/t17-*.
+# Lab v1 musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
+t17:
+	@bash scripts/logi_incydentu_t17.sh
+
+# Oś czasu T17 od nowa z zebranych plików (bez labu), np. po zmianie reguł wskaźników.
+t17-os-czasu:
+	python3 scripts/os_czasu_incydentu.py evidence/etap-4 \
+	  --legalny $$(sha256sum lab/v0/serwer/projekty/blat-stolu.nc | cut -d' ' -f1)
