@@ -110,7 +110,7 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 
 | Strefa | Podsieć | Kontenery w labie |
 |---|---|---|
-| Z1 komórka CNC | 10.10.11.0/24 | `cnc-1` .11, `cnc-2` .12 |
+| Z1 komórka CNC | 10.10.11.0/24 | `cnc-1` .11, `cnc-2` .12, `atakujacy-z1` .66 (przejęty, tylko profil `atak`) |
 | Z2 odpylanie | 10.10.12.0/24 | `plc-odpylanie` .21 |
 | Z4 operacje | 10.10.30.0/24 | `broker-lokalny` (A14) .14, `serwer` .31, `cad-stacja` .41 |
 | Z5 IDMZ | 10.10.35.0/24 | `bramka` Node-RED (A15) .15 — filtruje telemetrię do chmury |
@@ -139,3 +139,23 @@ i publikuje wynik do brokera w chmurze A09 pod tematem `wood-tech/chmura/...`. N
 więc z chmury nie ma drogi powrotnej do OT. Przepływ konfigurują pliki w `lab/v1/bramka/` (`flows.json`,
 `settings.js` bez edytora i API admina, `flows_cred.json` z `${ENV}` zamiast haseł). NET_ADMIN służy tylko
 do ustawienia tras przez obie zapory. Testy: `make test-bramka`.
+
+## Eksperyment T16 — podmiana G-code w locie (Tampering)
+
+Kontrolowany incydent do zagrożenia ZG10: w kanale C01 (stacja CAD → obrabiarka, jawny HTTP 8080) G-code
+idzie bez uwierzytelnienia i bez kontroli integralności, więc da się go podmienić w locie. Narzędzie
+[`podmien_gcode.py`](obrazy/atakujacy/podmien_gcode.py) w obrazie atakującego wchodzi w rolę
+Adversary-in-the-Middle (`arpspoof` + `nftables redirect` + proxy HTTP) i podmienia posuw frezowania;
+obrabiarka wykonuje zmieniony program, a jej log `program_wczytany` ma inny SHA-256 niż stacja CAD w
+`program_wyslany` (głębsze/szybsze przejście przeciąża wrzeciono). Opis i wnioski:
+[`docs/eksperymenty/t16-podmiana-gcode.md`](../docs/eksperymenty/t16-podmiana-gcode.md).
+
+```bash
+make v0-up-atak && make test-tampering      # v0: podmiana z biura udana
+make v1-up-atak && make test-tampering-v1   # v1: ten sam atak z biura nieudany (segmentacja)
+make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), dowody w evidence/etap-4/
+```
+
+W `v1` z biura (Z6) atak nie przechodzi, ale z przejętego urządzenia w strefie komórki (`atakujacy-z1` w Z1)
+nadal tak — segmentacja nie zastępuje kontroli integralności C01 (KP01). To ryzyko szczątkowe pokazuje
+`make t16`.

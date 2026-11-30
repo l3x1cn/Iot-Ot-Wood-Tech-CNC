@@ -210,3 +210,18 @@ services:
     networks: { z6-biuro: { ipv4_address: 10.10.40.66 } }
     mem_limit: 128m
     depends_on: [fw-it]
+
+  # Przejęte urządzenie wewnątrz strefy komórki CNC (Z1) — na przykład druga, zainfekowana obrabiarka.
+  # Reprezentuje atakującego, który już przebił segmentację i działa w tej samej sieci L2 co cnc-1/cnc-2.
+  # Pokazuje ryzyko szczątkowe ZG10: kanał C01 nadal jawnym HTTP bez kontroli integralności, więc z wnętrza
+  # strefy G-code da się podmienić w locie (ten sam skutek co atak z biura w v0). Tylko profil `atak`.
+  atakujacy-z1:
+    build: ../obrazy/atakujacy
+    image: wood-tech/atakujacy:dev
+    profiles: [atak]
+    hostname: atakujacy-z1
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { BRAMA: 10.10.11.254 }
+    networks: { z1-komorka: { ipv4_address: 10.10.11.66 } }
+    mem_limit: 128m
+    depends_on: [fw-ot, cnc-1]
