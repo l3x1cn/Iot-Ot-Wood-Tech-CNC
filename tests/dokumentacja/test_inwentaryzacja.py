@@ -4,15 +4,16 @@ Test czyta lab/v0/compose.yaml i tabelę w docs/architektura/inwentaryzacja-akty
 - każdy kontener labu był w tabeli z adresem z compose,
 - każde aktywo miało poziom Purdue, właściciela (IT/OT) i krytyczność ze skali,
 - każde aktywo miało opis funkcji i danych.
-Compose czytamy prostym parserem (klucze z wcięciem 2 spacji w sekcjach services i networks), bez zależności od PyYAML.
+Compose czytamy przez PyYAML (adresy IPv4 z map `networks` usług).
 """
 
 import re
-from pathlib import Path
 
 import pytest
+import yaml
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.markdown import KORZEN, tabela
+
 COMPOSE = KORZEN / "lab/v0/compose.yaml"
 DOKUMENT = KORZEN / "docs/architektura/inwentaryzacja-aktywow.md"
 
@@ -23,40 +24,17 @@ KRYTYCZNOSC = {"Krytyczna", "Wysoka", "Średnia", "Niska"}
 
 def wczytaj_compose() -> tuple[dict[str, set[str]], set[str]]:
     """Zwraca {usługa: adresy IPv4} i nazwy sieci z compose."""
+    compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
     uslugi: dict[str, set[str]] = {}
-    sieci: set[str] = set()
-    sekcja = usluga = None
-    for linia in COMPOSE.read_text(encoding="utf-8").splitlines():
-        if m := re.match(r"^([A-Za-z][\w-]*):", linia):
-            sekcja, usluga = m.group(1), None
-        elif m := re.match(r"^  ([\w.-]+):", linia):
-            if sekcja == "services":
-                usluga = m.group(1)
-                uslugi[usluga] = set()
-            elif sekcja == "networks":
-                sieci.add(m.group(1))
-        elif usluga and (m := re.search(r"ipv4_address:\s*([\d.]+)", linia)):
-            uslugi[usluga].add(m.group(1))
-    return uslugi, sieci
-
-
-def tabela(naglowek: str) -> list[dict[str, str]]:
-    """Wiersze pierwszej tabeli Markdown pod nagłówkiem `## <naglowek>`."""
-    tekst = DOKUMENT.read_text(encoding="utf-8")
-    sekcja = tekst.split(f"\n## {naglowek}\n", 1)[1].split("\n## ", 1)[0]
-    linie = [linia for linia in sekcja.splitlines() if linia.startswith("|")]
-    kolumny = [k.strip() for k in linie[0].strip("|").split("|")]
-    return [dict(zip(kolumny, (k.strip() for k in linia.strip("|").split("|")))) for linia in linie[2:]]
+    for nazwa, usluga in compose["services"].items():
+        sieci = usluga.get("networks", {})
+        mapa = sieci if isinstance(sieci, dict) else {}
+        uslugi[nazwa] = {opcje["ipv4_address"] for opcje in mapa.values() if opcje and "ipv4_address" in opcje}
+    return uslugi, set(compose["networks"])
 
 
 USLUGI, SIECI = wczytaj_compose()
-AKTYWA = tabela("Tabela aktywów")
-
-
-def test_parser_compose_widzi_lab():
-    assert {"router", "chmura-mqtt", "cnc-1", "plc-odpylanie"} <= USLUGI.keys()
-    assert {"zaklad", "internet"} <= SIECI
-    assert USLUGI["cnc-1"] == {"10.10.0.11"}
+AKTYWA = tabela(DOKUMENT, "## Tabela aktywów")
 
 
 def test_tabela_ma_wymagane_kolumny():
@@ -95,7 +73,7 @@ def test_aktywo_ma_purdue_wlasciciela_i_krytycznosc(aktywo):
 
 def test_kazde_aktywo_ma_opis_funkcji_i_danych():
     opisane = set()
-    for wiersz in tabela("Funkcja i przetwarzane dane"):
+    for wiersz in tabela(DOKUMENT, "## Funkcja i przetwarzane dane"):
         assert wiersz["Funkcja"] and wiersz["Przetwarzane dane"] and wiersz["Uzasadnienie krytyczności"]
         opisane |= {i.strip() for i in wiersz["ID"].split(",")}
     assert opisane == {a["ID"] for a in AKTYWA}

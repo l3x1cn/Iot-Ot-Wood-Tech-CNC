@@ -23,6 +23,7 @@ Użycie:
 """
 
 import argparse
+import contextlib
 import re
 import signal
 import socket
@@ -115,10 +116,8 @@ def main() -> int:
             pass
         finally:
             for s in (zrodlo, cel):
-                try:
+                with contextlib.suppress(OSError):
                     s.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
 
     def obsluz(klient: socket.socket) -> None:
         serwer = socket.create_connection((args.ofiara_b, args.port), timeout=5)
@@ -163,10 +162,8 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 proces.kill()
         subprocess.run(["nft", "delete", "table", "ip", TABELA], check=False)
-        try:
+        with contextlib.suppress(OSError):
             nasluch.close()
-        except OSError:
-            pass
         print(f"[podmiana] koniec: podmieniono {licznik['podmienione']} żądań", flush=True)
         sys.exit(0)
 

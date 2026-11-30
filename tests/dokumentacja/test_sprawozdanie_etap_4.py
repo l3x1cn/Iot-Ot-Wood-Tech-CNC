@@ -2,7 +2,8 @@
 
 Test czyta docs/sprawozdania/etap-4.md. Pilnuje, żeby:
 - sprawozdanie miało macierz zagrożeń i logi incydentu (kryterium akceptacji T18),
-- macierz była identyczna z docs/bezpieczenstwo.md (T15), a liczby w podsumowaniu ryzyka z nią zgodne,
+- macierz była identyczna z migawką evidence/etap-4/macierz-zagrozen.md (stan sprzed korekty), a liczby w podsumowaniu
+  ryzyka z nią zgodne,
 - tabela wskaźników była identyczna z evidence/etap-4/t17-os-czasu.md (T17),
 - wycinki były skopiowane z plików w evidence/etap-4/ (pierwsza linia bloku to nazwa pliku),
 - linki względne prowadziły do istniejących plików.
@@ -10,28 +11,19 @@ Test czyta docs/sprawozdania/etap-4.md. Pilnuje, żeby:
 
 import re
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.markdown import KORZEN, bloki, sekcja, tabele
+
 SPRAWOZDANIE = KORZEN / "docs/sprawozdania/etap-4.md"
 DOWODY = KORZEN / "evidence/etap-4"
 TEKST = SPRAWOZDANIE.read_text(encoding="utf-8")
 UCIECIE = " …"
 
 
-def sekcja(tekst: str, naglowek: str) -> str:
-    poziom = naglowek.split(" ", 1)[0]
-    return tekst.split(f"\n{naglowek}\n", 1)[1].split(f"\n{poziom} ", 1)[0]
-
-
 def wiersze_tabel(tekst: str) -> list[str]:
     return [linia for linia in tekst.splitlines() if linia.startswith("|")]
-
-
-def bloki(tekst: str) -> list[str]:
-    return re.findall(r"```text\n(.*?)\n```", tekst, flags=re.S)
 
 
 MACIERZ = sekcja(TEKST, "### Macierz zagrożeń")
@@ -47,16 +39,14 @@ def test_ma_macierz_zagrozen_i_logi():
 
 
 def test_macierz_identyczna_z_modelem_zagrozen():
-    zrodlo = (KORZEN / "docs/bezpieczenstwo.md").read_text(encoding="utf-8")
+    """Porównanie z migawką z dnia oddania sprawozdania, bo bieżący model zmienia się po korekcie architektury."""
+    zrodlo = (DOWODY / "macierz-zagrozen.md").read_text(encoding="utf-8")
     oczekiwana = wiersze_tabel(sekcja(zrodlo, "## Macierz zagrożeń"))
     assert wiersze_tabel(MACIERZ)[: len(oczekiwana)] == oczekiwana
 
 
 def test_podsumowanie_ryzyka_zgodne_z_macierza():
-    naglowek, _, *zagrozenia = wiersze_tabel(MACIERZ)
-    kolumny = [k.strip() for k in naglowek.strip("|").split("|")]
-    wiersze = [dict(zip(kolumny, (k.strip() for k in w.strip("|").split("|")))) for w in zagrozenia]
-    wiersze = [w for w in wiersze if w["ID"].startswith("ZG")]
+    wiersze = [w for w in tabele(MACIERZ)[0] if w["ID"].startswith("ZG")]
     v0, v1 = Counter(w["Ryzyko v0"] for w in wiersze), Counter(w["Ryzyko v1"] for w in wiersze)
     podsumowanie = re.findall(r"^\| (wysokie|średnie|niskie|—) \| (\d+) \| (\d+) \|$", MACIERZ, flags=re.M)
     assert podsumowanie

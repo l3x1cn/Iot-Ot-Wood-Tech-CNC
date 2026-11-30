@@ -7,31 +7,12 @@ Test czyta docs/sprawozdania/etap-1-2.md oraz inwentaryzację (T03), strefy (T05
 """
 
 import re
-from pathlib import Path
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.markdown import KORZEN, lista, tabela
+
 ARCH = KORZEN / "docs/architektura"
 SPRAWOZDANIE = KORZEN / "docs/sprawozdania/etap-1-2.md"
 FR = [f"FR{i}" for i in range(1, 8)]
-
-
-def tabela(plik: Path, naglowek: str) -> list[dict[str, str]]:
-    """Wiersze pierwszej tabeli Markdown pod nagłówkiem `naglowek` (razem z #)."""
-    tekst = plik.read_text(encoding="utf-8")
-    poziom = naglowek.split(" ", 1)[0]
-    sekcja = tekst.split(f"\n{naglowek}\n", 1)[1].split(f"\n{poziom} ", 1)[0]
-    linie = []
-    for linia in sekcja.splitlines():
-        if linia.startswith("|"):
-            linie.append(linia)
-        elif linie:
-            break
-    kolumny = [k.strip() for k in linie[0].strip("|").split("|")]
-    return [dict(zip(kolumny, (k.strip() for k in linia.strip("|").split("|")))) for linia in linie[2:]]
-
-
-def lista(tekst: str) -> list[str]:
-    return [i.strip() for i in tekst.split(",") if i.strip() and i.strip() != "—"]
 
 
 TEKST = SPRAWOZDANIE.read_text(encoding="utf-8")

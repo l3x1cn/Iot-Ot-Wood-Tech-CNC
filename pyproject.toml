@@ -16,7 +16,7 @@ dependencies = [
 package = false
 
 [dependency-groups]
-dev = ["pytest>=9.1.1"]
+dev = ["pytest>=9.1.1", "pytest-timeout>=2.4.0", "pyyaml>=6.0.4"]
 
 [tool.pytest.ini_options]
 # `make unit` (job unit w CI): testy jednostkowe symulatorów, skryptów analizy i spójności dokumentacji z labem,
@@ -24,7 +24,9 @@ dev = ["pytest>=9.1.1"]
 # Testy na działającym labie są w tests/security (marker security, `make test-security`), poza testpaths.
 # --strict-markers: literówka w markerze to błąd zbierania.
 testpaths = ["lab/obrazy/sim/tests", "tests/dokumentacja", "tests/skrypty"]
-pythonpath = ["lab/obrazy/sim", "scripts"]
+pythonpath = ["lab/obrazy/sim", "scripts", "tests"]
+# Ratunek przed zawieszeniem testu na labie (sondy sieciowe, docker compose exec).
+timeout = 300
 addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [
     "security: test bezpieczeństwa na działającym labie v0 (tests/security, `make test-security`)",
@@ -41,4 +43,10 @@ line-length = 120
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+# Znak „–” (półpauza) jest w polskich komentarzach i nazwach poziomów Purdue (L0–L1).
+allowed-confusables = ["–"]
+
+[tool.ruff.lint.isort]
+# Moduły z pythonpath pytesta (lab/obrazy/sim, tests) są lokalne, nie zewnętrzne.
+known-first-party = ["wtsim", "pomocnicze"]

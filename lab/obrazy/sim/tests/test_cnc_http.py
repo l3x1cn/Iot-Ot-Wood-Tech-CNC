@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.x509.oid import NameOID
+
 from wtsim import cad, cnc, wspolne
 from wtsim.cnc import Http, Maszyna, SerwerHttp, utworz_serwer
 from wtsim.podpis import podpisz

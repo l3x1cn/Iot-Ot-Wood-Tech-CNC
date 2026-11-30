@@ -10,6 +10,7 @@ ZG10 z docs/bezpieczenstwo.md. W v1 ten sam atak z biura nie przechodzi (test_v1
 Uruchomienie: make v0-up-atak, potem make test-tampering.
 """
 
+import contextlib
 import hashlib
 import json
 import time
@@ -34,15 +35,13 @@ def rekordy_json(tekst: str, zdarzenie: str) -> list[dict]:
     wynik = []
     for linia in tekst.splitlines():
         if f'"{zdarzenie}"' in linia:
-            try:
+            with contextlib.suppress(json.JSONDecodeError):
                 wynik.append(json.loads(linia.strip()))
-            except json.JSONDecodeError:
-                pass
     return wynik
 
 
 def uruchom_podmiane(lab, usluga: str, ofiara_a: str, ofiara_b: str, szukaj: str, wstaw: str, czas: int) -> None:
-    """Startuje narzędzie AiTM w tle w kontenerze atakującego (само kończy się po `czas` s)."""
+    """Startuje narzędzie AiTM w tle w kontenerze atakującego (samo kończy się po `czas` s)."""
     lab.exec(
         usluga,
         "sh",

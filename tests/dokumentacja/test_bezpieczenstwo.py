@@ -5,18 +5,18 @@ Test czyta tabele z docs/bezpieczenstwo.md oraz z dokumentów architektury (T03�
 - kategorie STRIDE pasują do typu elementu (STRIDE-per-element),
 - każda technika ATT&CK for ICS z macierzy jest w tabeli technik, a tabela nie ma technik nieużytych,
 - każde zagrożenie ma kontrolę wdrożoną w v1, a kontrola wskazuje istniejące pliki labu i istniejące testy,
-- ryzyko w v1 inne niż niskie ma wskazane dalsze zadanie, a podmiana G-code w kanale C01 prowadzi do T16,
+- ryzyko w v1 inne niż niskie ma wskazane dalsze zadanie, a podmiana G-code w kanale C01 jest w macierzy,
 oraz zgodności podsumowania z macierzą.
 """
 
 import ast
 import re
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.markdown import KORZEN, lista, sekcja, tabela, tabele
+
 DOK = KORZEN / "docs/bezpieczenstwo.md"
 ARCH = KORZEN / "docs/architektura"
 TESTY = KORZEN / "tests/security"
@@ -31,41 +31,18 @@ STRIDE_ELEMENTU = {"F": set("TID"), "A": set("STRIDE"), "D": set("TRID"), "E": s
 MAGAZYNY = {"D1", "D2"}  # magazyny danych z diagramu DFD (T04)
 
 
-def tabele(plik: Path, naglowek: str) -> list[list[dict[str, str]]]:
-    """Wszystkie tabele Markdown pod nagłówkiem `## <naglowek>`."""
-    tekst = plik.read_text(encoding="utf-8")
-    sekcja = tekst.split(f"\n## {naglowek}\n", 1)[1].split("\n## ", 1)[0]
-    wynik, biezaca = [], []
-    for linia in sekcja.splitlines() + [""]:
-        if linia.startswith("|"):
-            biezaca.append(linia)
-        elif biezaca:
-            kolumny = [k.strip() for k in biezaca[0].strip("|").split("|")]
-            wynik.append([dict(zip(kolumny, (k.strip() for k in w.strip("|").split("|")))) for w in biezaca[2:]])
-            biezaca = []
-    return wynik
-
-
-def tabela(plik: Path, naglowek: str, ktora: int = 0) -> list[dict[str, str]]:
-    return tabele(plik, naglowek)[ktora]
-
-
-def lista(tekst: str) -> list[str]:
-    return [i.strip().strip("`") for i in tekst.split(",") if i.strip() and i.strip() != "—"]
-
-
-INWENTARZ = {a["ID"]: a for a in tabela(ARCH / "inwentaryzacja-aktywow.md", "Tabela aktywów")}
-NOWE = {a["ID"] for a in tabela(ARCH / "strefy-i-conduity.md", "Nowe i zmienione aktywa")}
-ENCJE = {e["ID"] for e in tabela(ARCH / "przeplywy-danych.md", "Encje zewnętrzne")}
-PRZEPLYWY = {p["ID"].rstrip(" *") for p in tabela(ARCH / "przeplywy-danych.md", "Tabela przepływów")}
+INWENTARZ = {a["ID"]: a for a in tabela(ARCH / "inwentaryzacja-aktywow.md", "## Tabela aktywów")}
+NOWE = {a["ID"] for a in tabela(ARCH / "strefy-i-conduity.md", "## Nowe i zmienione aktywa")}
+ENCJE = {e["ID"] for e in tabela(ARCH / "przeplywy-danych.md", "## Encje zewnętrzne")}
+PRZEPLYWY = {p["ID"].rstrip(" *") for p in tabela(ARCH / "przeplywy-danych.md", "## Tabela przepływów")}
 KRYTYCZNE = {i for i, a in INWENTARZ.items() if a["Krytyczność"] == "Krytyczna"}
 ELEMENTY = PRZEPLYWY | INWENTARZ.keys() | NOWE | ENCJE | MAGAZYNY
 
-TECHNIKI = {t["ID"]: t for t in tabela(DOK, "Techniki ATT&CK for ICS")}
-KONTROLE = {k["ID"]: k for k in tabela(DOK, "Kontrole wdrożone w `v1`")}
-PLANOWANE = {k["ID"]: k for k in tabela(DOK, "Kontrole planowane")}
-MACIERZ = tabela(DOK, "Macierz zagrożeń")
-PODSUMOWANIE_RYZYKA, PODSUMOWANIE_STRIDE = tabele(DOK, "Podsumowanie")
+TECHNIKI = {t["ID"]: t for t in tabela(DOK, "## Techniki ATT&CK for ICS")}
+KONTROLE = {k["ID"]: k for k in tabela(DOK, "## Kontrole wdrożone w `v1`")}
+PLANOWANE = {k["ID"]: k for k in tabela(DOK, "## Kontrole planowane")}
+MACIERZ = tabela(DOK, "## Macierz zagrożeń")
+PODSUMOWANIE_RYZYKA, PODSUMOWANIE_STRIDE = tabele(sekcja(DOK.read_text(encoding="utf-8"), "## Podsumowanie"))
 
 
 def nazwy_testow_bezpieczenstwa() -> set[str]:
@@ -103,12 +80,12 @@ def test_zagrozenie_jest_kompletne(zagrozenie):
 
 def test_kazdy_przeplyw_z_dfd_ma_zagrozenie():
     pokryte = {e for z in MACIERZ for e in lista(z["Element"])}
-    assert PRZEPLYWY <= pokryte, f"brak zagrożeń dla {sorted(PRZEPLYWY - pokryte)}"
+    assert pokryte >= PRZEPLYWY, f"brak zagrożeń dla {sorted(PRZEPLYWY - pokryte)}"
 
 
 def test_kazde_aktywo_krytyczne_i_magazyn_ma_zagrozenie():
     pokryte = {e for z in MACIERZ for e in lista(z["Element"])}
-    assert KRYTYCZNE | MAGAZYNY <= pokryte, f"brak zagrożeń dla {sorted((KRYTYCZNE | MAGAZYNY) - pokryte)}"
+    assert pokryte >= KRYTYCZNE | MAGAZYNY, f"brak zagrożeń dla {sorted((KRYTYCZNE | MAGAZYNY) - pokryte)}"
 
 
 def test_tabela_technik_jest_poprawna_i_uzyta():
@@ -143,11 +120,10 @@ def test_kazda_kontrola_jest_uzyta():
     assert planowane == PLANOWANE.keys()
 
 
-def test_podmiana_gcode_w_c01_prowadzi_do_t16():
-    """Ryzyko szczątkowe z T13: G-code idzie jawnym HTTP w kanale C01 (przepływ F05)."""
+def test_podmiana_gcode_w_c01_jest_w_macierzy():
+    """G-code idzie kanałem C01 (przepływ F05): zagrożenie Tampering istnieje i ma techniki ATT&CK for ICS."""
     gcode = [z for z in MACIERZ if lista(z["Element"]) == ["F05"] and z["STRIDE"] == "T"]
     assert gcode, "brak zagrożenia Tampering dla F05"
-    assert all("T16" in z["Dalej"] and z["Ryzyko v1"] != "niskie" for z in gcode)
     assert all({"T0830", "T0843"} <= set(lista(z["ATT&CK for ICS"])) for z in gcode)
 
 

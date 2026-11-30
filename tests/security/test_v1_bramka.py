@@ -66,7 +66,7 @@ def test_bramka_wybiera_pola(v1, konto_mqtt):
     out = _sub(v1, user, pw, "wood-tech/chmura/hala1/+/telemetria")
     _, _, payload = out.strip().partition(" ")
     dane = json.loads(payload)
-    assert POLA_JAWNE <= set(dane), f"brak wybranych pól telemetrii w chmurze: {dane}"
+    assert set(dane) >= POLA_JAWNE, f"brak wybranych pól telemetrii w chmurze: {dane}"
     przeciek = POLA_UKRYTE & set(dane)
     assert not przeciek, f"wewnętrzne pola OT wyciekły do chmury: {przeciek}"
     assert dane.get("zrodlo") == "bramka-a15", f"brak znacznika źródła bramki: {dane}"
