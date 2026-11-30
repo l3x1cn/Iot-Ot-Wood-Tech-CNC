@@ -1,0 +1,83 @@
+biuro-pc$ timeout 25 nmap -Pn -n -T4 --max-retries 1 -p 80,502,1883,8080,8883 10.10.11.11 10.10.12.21 10.10.30.14 10.10.30.31 203.0.113.10
+Starting Nmap 7.98 ( https://nmap.org ) at 2026-11-30 09:32 +0000
+Nmap scan report for 10.10.11.11
+Host is up (0.000090s latency).
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+502/tcp  filtered mbap
+1883/tcp filtered mqtt
+8080/tcp filtered http-proxy
+8883/tcp filtered secure-mqtt
+
+Nmap scan report for 10.10.12.21
+Host is up.
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+502/tcp  filtered mbap
+1883/tcp filtered mqtt
+8080/tcp filtered http-proxy
+8883/tcp filtered secure-mqtt
+
+Nmap scan report for 10.10.30.14
+Host is up (0.000010s latency).
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+502/tcp  filtered mbap
+1883/tcp filtered mqtt
+8080/tcp filtered http-proxy
+8883/tcp filtered secure-mqtt
+
+Nmap scan report for 10.10.30.31
+Host is up.
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+502/tcp  filtered mbap
+1883/tcp filtered mqtt
+8080/tcp filtered http-proxy
+8883/tcp filtered secure-mqtt
+
+Nmap scan report for 203.0.113.10
+Host is up.
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+502/tcp  filtered mbap
+1883/tcp filtered mqtt
+8080/tcp filtered http-proxy
+8883/tcp filtered secure-mqtt
+
+Nmap done: 5 IP addresses (5 hosts up) scanned in 1.48 seconds
+
+biuro-pc$ timeout 8 mosquitto_sub -h 203.0.113.10 -p 1883 -t '#' -v -C 6
+[kod wyjścia 124]
+
+biuro-pc$ timeout 8 mosquitto_sub -h 203.0.113.10 -p 8883 --capath /etc/ssl/certs --insecure -t '#' -v -C 6
+[kod wyjścia 124]
+
+biuro-pc$ timeout 8 mosquitto_sub -h 10.10.30.14 -p 8883 --capath /etc/ssl/certs --insecure -t '#' -v -C 6
+Error: Network is unreachable
+[kod wyjścia 1]
+
+biuro-pc$ timeout 15 python3 -c '
+from pymodbus.client import ModbusTcpClient
+plc = ModbusTcpClient('10.10.12.21', port=502, timeout=3, retries=1)
+if not plc.connect():
+    print('brak polaczenia z PLC 10.10.12.21:502: odczyt rejestrow i zapis cewki 0 niewykonane')
+else:
+    plc.write_coil(0, False)
+    print('zapis cewki 0 =', 0, '-> wentylator wylaczony')  # tekst skladany: echo polecenia w konsoli go nie zawiera
+'
+brak polaczenia z PLC 10.10.12.21:502: odczyt rejestrow i zapis cewki 0 niewykonane
+Connection to (10.10.12.21, 502) failed: [Errno 101] Network is unreachable
+
+biuro-pc$ timeout 8 mosquitto_pub -h 203.0.113.10 -p 1883 -t wood-tech/hala1/cnc-1/komenda -m STOP -d
+[kod wyjścia 124]
+
+biuro-pc$ timeout 8 mosquitto_pub -h 10.10.30.14 -p 8883 --capath /etc/ssl/certs --insecure -t wood-tech/hala1/cnc-1/komenda -m START -d
+Error: Network is unreachable
+[kod wyjścia 1]
+

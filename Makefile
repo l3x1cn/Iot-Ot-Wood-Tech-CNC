@@ -13,7 +13,7 @@ CZAS ?= 60
 
 .PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl test-bramka \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs
+        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -42,6 +42,7 @@ help:
 	@echo "make v1-up-atak    jak v1-up, plus przejety komputer biurowy w strefie biura (biuro-pc)"
 	@echo "make v1-status     kontenery i zuzycie pamieci labu v1"
 	@echo "make v1-logs       logi JSON symulatorow labu v1 (Ctrl+C konczy)"
+	@echo "make v1-analiza    nagranie v1 z tym samym scenariuszem ataku z biura co v0 i zrzuty tshark do evidence/etap-3/ (ok. 3 min)"
 	@echo "make v1-down       zatrzymuje i usuwa kontenery i sieci labu v1"
 
 doctor:
@@ -120,6 +121,12 @@ v1-up-atak: v1-certs v1-passwd
 
 v1-down:
 	$(V1) down
+
+# Analiza ruchu v1 (T13): ten sam scenariusz ataku z przejętego komputera biurowego co v0-analiza, na sieci
+# zabezpieczonej. Nagrywa strefy Z1, Z2, Z4, Z6 i internet, zrzuty tshark, konsola atakującego, logi labu
+# i liczniki zapór. Wynik w evidence/etap-3/. Lab musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
+v1-analiza:
+	@bash scripts/analiza_v1.sh
 
 v1-status:
 	$(V1) ps
