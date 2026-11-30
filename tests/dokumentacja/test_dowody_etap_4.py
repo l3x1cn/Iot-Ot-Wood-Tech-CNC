@@ -15,6 +15,8 @@ import pytest
 
 KATALOG = Path(__file__).resolve().parents[2] / "evidence/etap-4"
 PCAP = {b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x0a\x0d\x0d\x0a"}  # pcap (oba porządki bajtów), pcapng
+# Pozycja B z T16: atak z biura nie ma drogi do OT, więc nagranie strefy biura jest prawie puste — to jest dowód.
+MIN_PCAP = {"v1-z6-biuro.pcap": 100}
 
 
 def tabele(plik: Path, naglowek: str) -> list[dict[str, str]]:
@@ -51,7 +53,7 @@ def test_plik_zawiera_to_co_opisuje_readme(nazwa):
     if nazwa.endswith(".pcap"):
         tresc = plik.read_bytes()
         assert tresc[:4] in PCAP
-        assert len(tresc) > 2_000
+        assert len(tresc) > MIN_PCAP.get(nazwa, 2_000)
         return
     tresc = plik.read_text(encoding="utf-8")
     assert tresc.strip(), f"{nazwa}: pusty plik"
