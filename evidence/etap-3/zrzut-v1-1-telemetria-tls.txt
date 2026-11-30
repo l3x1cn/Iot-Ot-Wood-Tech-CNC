@@ -1,0 +1,61 @@
+# Zrzut v1-1: telemetria cnc-1 do lokalnego brokera A14 i bramka do chmury tylko po TLS
+# Nagranie: v1-z1-komorka.pcap, filtr Wiresharka: ip.addr == 10.10.11.11 && tcp.port == 8883
+# Zrzut z tshark (dekodery Wiresharka), opis w README.md.
+
+ramki MQTT jawnym tekstem we wszystkich nagraniach v1: 0
+ramki TLS z danymi (Application Data) we wszystkich nagraniach v1: 1718
+
+   31   1.664014  10.10.11.11 → 10.10.30.14  TCP 74 33775 → 8883 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=1579134193 TSecr=0 WS=128
+   32   1.664052  10.10.30.14 → 10.10.11.11  TCP 74 8883 → 33775 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=1278481084 TSecr=1579134193 WS=128
+   33   1.664062  10.10.11.11 → 10.10.30.14  TCP 66 33775 → 8883 [ACK] Seq=1 Ack=1 Win=64256 Len=0 TSval=1579134194 TSecr=1278481084
+   34   1.664661  10.10.11.11 → 10.10.30.14  TLSv1.2 1573 Client Hello
+   35   1.664686  10.10.30.14 → 10.10.11.11  TCP 66 8883 → 33775 [ACK] Seq=1 Ack=1508 Win=64128 Len=0 TSval=1278481084 TSecr=1579134194
+   36   1.665936  10.10.30.14 → 10.10.11.11  TLSv1.3 4162 Server Hello, Change Cipher Spec, Application Data, Application Data
+   37   1.665943  10.10.11.11 → 10.10.30.14  TCP 66 33775 → 8883 [ACK] Seq=1508 Ack=4097 Win=62848 Len=0 TSval=1579134195 TSecr=1278481085
+   38   1.665980  10.10.30.14 → 10.10.11.11  TLSv1.3 159 Application Data, Application Data
+   39   1.665983  10.10.11.11 → 10.10.30.14  TCP 66 33775 → 8883 [ACK] Seq=1508 Ack=4190 Win=62848 Len=0 TSval=1579134195 TSecr=1278481085
+   40   1.666670  10.10.11.11 → 10.10.30.14  TLSv1.3 146 Change Cipher Spec, Application Data
+   41   1.666818  10.10.30.14 → 10.10.11.11  TLSv1.3 337 Application Data
+   42   1.667014  10.10.11.11 → 10.10.30.14  TLSv1.3 148 Application Data
+   43   1.667028  10.10.30.14 → 10.10.11.11  TLSv1.3 337 Application Data
+   44   1.707112  10.10.11.11 → 10.10.30.14  TCP 66 33775 → 8883 [ACK] Seq=1670 Ack=4732 Win=64128 Len=0 TSval=1579134237 TSecr=1278481086
+   45   1.707148  10.10.30.14 → 10.10.11.11  TLSv1.3 92 Application Data
+
+Frame 40: Packet, 146 bytes on wire (1168 bits), 146 bytes captured (1168 bits)
+Ethernet II, Src: 26:94:45:48:5c:03, Dst: ba:71:08:df:2e:2c
+Internet Protocol Version 4, Src: 10.10.11.11, Dst: 10.10.30.14
+Transmission Control Protocol, Src Port: 33775, Dst Port: 8883, Seq: 1508, Ack: 4190, Len: 80
+Transport Layer Security
+    [Stream index: 1]
+    TLSv1.3 Record Layer: Change Cipher Spec Protocol: Change Cipher Spec
+        Content Type: Change Cipher Spec (20)
+        Version: TLS 1.2 (0x0303)
+        Length: 1
+        Change Cipher Spec Message
+    TLSv1.3 Record Layer: Application Data Protocol: MQ Telemetry Transport Protocol
+        Opaque Type: Application Data (23)
+        Version: TLS 1.2 (0x0303)
+        Length: 69
+        Encrypted Application Data: 52eebc5f4056070d31ef81be860d63fb0b20c9ded8cb5eea232ff543ddb4a7e74f4327ae850132775eeb40d4f9f9b25505655f66c45f17f608c2caef299c5fc6fc4b818b90
+        [Application Data Protocol: MQ Telemetry Transport Protocol]
+
+0000  ba 71 08 df 2e 2c 26 94 45 48 5c 03 08 00 45 00   .q...,&.EH\...E.
+0010  00 84 48 eb 40 00 40 06 b4 5c 0a 0a 0b 0b 0a 0a   ..H.@.@..\......
+0020  1e 0e 83 ef 22 b3 66 7b db 99 e1 de a3 1b 80 18   ....".f{........
+0030  01 f5 3d a3 00 00 01 01 08 0a 5e 1f ac f4 4c 34   ..=.......^...L4
+0040  12 bd 14 03 03 00 01 01 17 03 03 00 45 52 ee bc   ............ER..
+0050  5f 40 56 07 0d 31 ef 81 be 86 0d 63 fb 0b 20 c9   _@V..1.....c.. .
+0060  de d8 cb 5e ea 23 2f f5 43 dd b4 a7 e7 4f 43 27   ...^.#/.C....OC'
+0070  ae 85 01 32 77 5e eb 40 d4 f9 f9 b2 55 05 65 5f   ...2w^.@....U.e_
+0080  66 c4 5f 17 f6 08 c2 ca ef 29 9c 5f c6 fc 4b 81   f._......)._..K.
+0090  8b 90                                             ..
+
+
+# Połączenia TCP w internecie (v1-internet.pcap, Statystyki → Konwersacje): tylko bramka A15 za NAT do A09
+================================================================================
+TCP Conversations
+Filter:<No Filter>
+                                                           |       <-      | |       ->      | |     Total     |    Relative    |   Duration   |
+                                                           | Frames  Bytes | | Frames  Bytes | | Frames  Bytes |      Start     |              |
+203.0.113.2:46302          <-> 203.0.113.10:8883              409 30 kB         411 110 kB        820 141 kB        2.827055000       133.6581
+================================================================================

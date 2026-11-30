@@ -95,6 +95,7 @@ make v1-logs        # logi symulatorów (JSON)
 make test-segmentacja  # testy: dozwolone kanały działają, z biura nie ma drogi do OT (najpierw v1-up-atak)
 make test-bramka       # testy: bramka Node-RED filtruje telemetrię do chmury (najpierw v1-up-atak)
 make v1-down
+make v1-analiza        # ten sam scenariusz ataku z biura co v0-analiza, nagrania stref i zrzuty (evidence/etap-3/)
 ```
 
 v1 realizuje model stref i conduitów z [`docs/architektura/strefy-i-conduity.md`](../docs/architektura/strefy-i-conduity.md) (T05).

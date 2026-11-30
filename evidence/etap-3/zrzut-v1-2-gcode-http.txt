@@ -1,0 +1,55 @@
+# Zrzut v1-2: G-code ze stacji CAD na cnc-1 nadal jawnym HTTP (kanał C01, ryzyko szczątkowe)
+# Nagranie: v1-z1-komorka.pcap, filtr Wiresharka: http.request.method == "POST" && ip.dst == 10.10.11.11
+# Zrzut z tshark (dekodery Wiresharka), opis w README.md.
+
+   56   1.858079  10.10.30.41 → 10.10.11.11  HTTP 255 POST /program HTTP/1.1  (application/x-www-form-urlencoded)
+  340  61.864214  10.10.30.41 → 10.10.11.11  HTTP 255 POST /program HTTP/1.1  (application/x-www-form-urlencoded)
+  623 121.869159  10.10.30.41 → 10.10.11.11  HTTP 255 POST /program HTTP/1.1  (application/x-www-form-urlencoded)
+
+
+===================================================================
+Follow: tcp,ascii
+Filter: tcp.stream eq 2
+Node 0: 10.10.30.41:37182
+Node 1: 10.10.11.11:8080
+224
+POST /program HTTP/1.1
+Accept-Encoding: identity
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 189
+Host: 10.10.11.11:8080
+User-Agent: Python-urllib/3.13
+X-Program: blat-stolu.nc
+Connection: close
+
+
+189
+; Blat stolu 1200x800, plyta MDF 18 mm, frez 8 mm
+G21 G90
+M3 S18000
+G0 Z5
+G0 X0 Y0
+G1 Z-6 F1500
+G1 X1200 F3000
+G1 Y800
+G1 X0
+G1 Y0
+G1 Z-12 F1500
+G1 X1200 F3000
+G1 Y800
+G1 X0
+G1 Y0
+G0 Z5
+M5
+
+	146
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Mon, 30 Nov 2026 09:31:54 GMT
+Content-Type: application/json
+Content-Length: 117
+
+
+	117
+{"nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13}
+===================================================================
