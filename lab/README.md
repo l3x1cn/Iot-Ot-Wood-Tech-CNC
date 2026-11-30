@@ -169,6 +169,10 @@ Z1. [`scripts/os_czasu_incydentu.py`](../scripts/os_czasu_incydentu.py) składa 
 W1–W4 i telemetrię z etykietą `normalny`/`atak` pod AI w Etapie 5. Opis:
 [`docs/eksperymenty/t17-logi-incydentu.md`](../docs/eksperymenty/t17-logi-incydentu.md).
 
+> Stan sprzed korekty T28–T33: dowody T17 pochodzą z labu w commicie `2539592` (pozycja C „udana”, G-code po
+> HTTP 8080, bramka czyta A14), a `make t17` odtwarza incydent sprzed KO11 po `git switch --detach 2539592`.
+> Po korekcie KO11 (po korekcie) zatrzymuje podmianę z wnętrza Z1; dowody w `evidence/etap-4/` są migawką.
+
 ```bash
 make v1-down && make t17   # ok. 6 min, wynik w evidence/etap-4/t17-*
 ```

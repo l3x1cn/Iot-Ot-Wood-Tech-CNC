@@ -28,13 +28,13 @@ Etap 2, zadanie T05. Dokument dzieli zakład na strefy i łączące je conduity 
 
 ## Nowe i zmienione aktywa
 
-| ID | Aktywo | Purdue | Strefa | Właściciel | Zadanie |
-|---|---|---|---|---|---|
-| A07 | zapora fw-it: dotychczasowy router z NAT, teraz z polityką drop | L3.5–L5 | — | IT | T09 |
-| A14 | lokalny broker MQTT (Mosquitto, tylko TLS na 8883, ACL) | L3 | Z4 | OT | T10, T11 |
-| A15 | bramka Node-RED: czyta lokalny broker, filtruje i agreguje dane, wysyła je do chmury | L3.5 | Z5 | OT | T12 |
-| A16 | zapora fw-ot (nftables) | L1–L3.5 | — | OT | T09 |
-| A17 | serwer wymiany plików w IDMZ (plan zleceń) * | L3.5 | Z5 | OT | poza symulacją |
+| ID | Aktywo | Purdue | Strefa | Właściciel | Zadanie | W labie |
+|---|---|---|---|---|---|---|
+| A07 | zapora fw-it: dotychczasowy router z NAT, teraz z polityką drop | L3.5–L5 | — | IT | T09 | `fw-it` |
+| A14 | lokalny broker MQTT (Mosquitto, tylko TLS na 8883, ACL) | L3 | Z4 | OT | T10, T11 | `broker-lokalny` |
+| A15 | bramka Node-RED: czyta lokalny broker, filtruje i agreguje dane, wysyła je do chmury | L3.5 | Z5 | OT | T12 | `bramka` |
+| A16 | zapora fw-ot (nftables) | L1–L3.5 | — | OT | T09 | `fw-ot` |
+| A17 | serwer wymiany plików w IDMZ (plan zleceń) * | L3.5 | Z5 | OT | poza symulacją | poza symulacją |
 
 ## Własność spornych aktywów
 

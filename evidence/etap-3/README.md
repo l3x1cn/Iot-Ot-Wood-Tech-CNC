@@ -1,5 +1,7 @@
 # Etap 3: analiza ruchu
 
+Pliki z tego katalogu pokazują stan labu z dnia oddania sprawozdania Etapu 3 (commit `50e2e6b`, przed korektą architektury T28–T31). Obecny lab `v1` różni się od nich (HTTPS i podpis G-code, C07 jako push do A18), więc `make v1-analiza` daje dziś inne wyniki; dokładne odtworzenie: `git switch --detach 50e2e6b && make v1-analiza`.
+
 ## T08 · Ruch `v0` przed zabezpieczeniem
 
 Dowód, że w sieci niebezpiecznej dane i komendy idą jawnym tekstem: da się je podsłuchać, a komendy wstrzyknąć z przejętego komputera biurowego. Wszystko z tego katalogu powstaje jednym poleceniem na wyłączonym labie:
@@ -86,6 +88,8 @@ Kolumna „Brak w pliku” to teksty, których test [test_dowody_etap_3.py](../.
 | `konsola-biuro-pc-v1.txt` | polecenia atakującego i ich wyniki: porty filtrowane, sieć OT nieosiągalna albo przekroczony limit czasu MQTT, brak połączenia z PLC, więc zapis cewki się nie wykonał | `nmap`, `filtered`, `mosquitto_sub`, `[kod wyjścia`, `brak polaczenia z PLC 10.10.12.21` | `zapis cewki 0 = 0` |
 | `logi-labu-v1.txt` | skutki po stronie urządzeń: maszyny i bramka logują się na brokery swoimi kontami, obrabiarki wczytują programy, a żadna nie dostaje komendy | `as cnc-1`, `as bramka-a15-chmura`, `program_wczytany` | `komenda_mqtt`, `10.10.40.66` |
 | `zapory-v1.txt` | reguły forward obu zapór z licznikami: przechodzą tylko conduity, reszta trafia do licznika odrzuceń | `policy drop`, `fw-it drop`, `fw-ot drop`, `counter packets` | — |
+| `acl-a14.txt` | plik ACL lokalnego brokera A14 z Etapu 3 (kopia `lab/v1/mosquitto/acl`, którą pokazuje sprawozdanie): konta urządzeń i bramki z odczytem | `user bramka`, `topic read wood-tech/hala1/+/telemetria` | — |
+| `acl-chmura.txt` | plik ACL brokera w chmurze A09 z Etapu 3 (kopia `lab/v1/mosquitto/chmura-acl`): bramka pisze, klient chmury tylko czyta | `user chmura-monitor`, `topic write wood-tech/chmura/#` | — |
 
 ### Co było widać w `v0`, a czego nie widać w `v1`
 
