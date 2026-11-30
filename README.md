@@ -9,6 +9,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 - Backlog (migawka Issues według etapów): [docs/backlog.md](docs/backlog.md)
 - Lab (topologia, uruchomienie, Wireshark): [lab/README.md](lab/README.md)
 - Architektura (inwentaryzacja aktywów, przepływy danych, Purdue, strefy): [docs/architektura/](docs/architektura/)
+- Model zagrożeń (STRIDE, MITRE ATT&CK for ICS, kontrole `v1`): [docs/bezpieczenstwo.md](docs/bezpieczenstwo.md)
 - Sprawozdania cząstkowe: [docs/sprawozdania/](docs/sprawozdania/)
 
 ## Status projektu
@@ -21,7 +22,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 | Etap 1 | inwentaryzacja aktywów (Asset Inventory), Data Flow Diagram | zrobione | [etap-1-2.md](docs/sprawozdania/etap-1-2.md) |
 | Etap 2 | model Purdue, strefy i kanały (Zones & Conduits), granice zaufania, SL-T | zrobione | [etap-1-2.md](docs/sprawozdania/etap-1-2.md) |
 | Etap 3 | bezpieczeństwo komunikacji: MQTT z TLS, certyfikaty, ACL, Wireshark przed i po | zrobione | [etap-3.md](docs/sprawozdania/etap-3.md) |
-| Etap 4 | STRIDE, MITRE ATT&CK for ICS, kontrolowany incydent (Tampering G-code), logi | do zrobienia | — |
+| Etap 4 | STRIDE, MITRE ATT&CK for ICS, kontrolowany incydent (Tampering G-code), logi | w toku | — |
 | Etap 5 | Edge AI: dane prądu wrzeciona, model TinyML, kwantyzacja, alarm lokalny na ESP32 | do zrobienia | — |
 | Obrona | sprawozdanie końcowe, ograniczenia rozwiązania, demo | do zrobienia | — |
 
