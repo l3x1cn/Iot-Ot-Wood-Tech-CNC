@@ -1,0 +1,55 @@
+name: Zadanie (Txx)
+description: Jedno zadanie backlogu = jeden PR. Kryteria muszą być sprawdzalne poleceniem albo testem.
+title: "Txx · "
+body:
+  - type: textarea
+    id: cel
+    attributes:
+      label: Cel
+      description: Stan końcowy i po co (1–3 zdania).
+    validations:
+      required: true
+  - type: textarea
+    id: kontekst
+    attributes:
+      label: Kontekst i założenia
+      description: Z czego wynika zadanie (dokumenty, ZGxx, KOxx/KPxx) i które założenia mogą okazać się błędne (jak je sprawdzimy).
+  - type: textarea
+    id: zakres
+    attributes:
+      label: Zakres
+      description: Pliki i elementy labu, które się zmienią.
+    validations:
+      required: true
+  - type: textarea
+    id: poza-zakresem
+    attributes:
+      label: Poza zakresem
+  - type: textarea
+    id: kryteria
+    attributes:
+      label: Kryteria akceptacji
+      description: "Każde kryterium: polecenie (make …) albo test (plik.py::test) i oczekiwany wynik; przypadek negatywny (odmowa) i pozytywny (dozwolony kanał działa)."
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: dowody
+    attributes:
+      label: Dowody
+      description: Ścieżki w evidence/ i docs/, które PR doda albo zaktualizuje.
+  - type: textarea
+    id: zalezy-od
+    attributes:
+      label: Zależy od
+      description: "#numer (Txx)"
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Definition of Done
+      options:
+        - label: CI zielone (check `ci-ok`), z e2e dla zmian w labie
+        - label: Tabele w docs/ zgodne z labem (testy tests/dokumentacja)
+        - label: Dowody w evidence/ są w repozytorium i opisane w README katalogu
+        - label: docs/backlog.md i tabela „Status projektu” w README zaktualizowane

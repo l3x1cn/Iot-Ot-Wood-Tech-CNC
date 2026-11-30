@@ -1,0 +1,6 @@
+# Automatyczna prośba o review zmian w labie, CI i narzędziach (review nie jest wymagane rulesetem).
+/lab/ @l3x1cn
+/.github/ @l3x1cn
+/Makefile @l3x1cn
+/mise.toml @l3x1cn
+/docker-bake.hcl @l3x1cn
