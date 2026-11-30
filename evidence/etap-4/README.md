@@ -40,11 +40,11 @@ kanał C01 nadal nie ma kontroli integralności (kontrola KP01, jeszcze niewdro�
 |---|---|
 | `v0-zaklad.pcap` | ruch sieci zakładu v0 w czasie pozycji A: żądania HTTP `POST /program` i odpowiedzi obrabiarki |
 | `v1-z1-komorka.pcap` | ruch strefy Z1 v1: legalny G-code przez zaporę OT i podmiana z wnętrza strefy (pozycja C) |
-| `v1-z6-biuro.pcap` | ruch strefy biura v1: próby ataku z biura bez odpowiedzi stref OT (pozycja B) |
+| `v1-z6-biuro.pcap` | ruch strefy biura v1 w czasie pozycji B: kilka ramek (poniżej 1 kB), bo `arpspoof` z biura nie znajduje ofiar z OT i atak nie wychodzi poza Z6 |
 | `logi-v0.txt` | zdarzenia `program_wyslany` (stacja CAD) i `program_wczytany` (cnc-1) oraz `przeciazenie_wrzeciona` w v0 |
 | `logi-v1.txt` | te same zdarzenia w v1: legalny program i podmiana z wnętrza Z1 |
 | `zrzut-t16-1-podmiana-v0.txt` | tshark: strumień HTTP ze stacji CAD do cnc-1 w v0 — wysłany G-code i SHA potwierdzony przez obrabiarkę |
-| `zrzut-t16-2-biuro-v1.txt` | tshark: z biura v1 same próby SYN na :8080 bez odpowiedzi, brak ramek z biura w strefie Z1 |
+| `zrzut-t16-2-biuro-v1.txt` | tshark: w nagraniu biura v1 tylko pojedyncze ramki z adresem obrabiarki i żadnego połączenia (SYN) na :8080 — kanał C01 jest poza zasięgiem biura |
 | `zrzut-t16-3-wnetrze-v1.txt` | tshark: strumień HTTP w strefie Z1 — podmieniony program trafiający na cnc-1 z wnętrza strefy |
 | `zapory-v1.txt` | liczniki reguł `forward` obu zapór: ile pakietów spoza conduitów odrzuciły |
 | `konsola-t16.txt` | wyniki trzech pozycji ataku (linie `WYNIK`) i legalny skrót odniesienia |

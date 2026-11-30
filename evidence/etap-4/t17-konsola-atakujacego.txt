@@ -1,0 +1,7 @@
+# Konsola atakującego (atakujacy-z1 10.10.11.66, MAC c2:63:3d:3e:08:5b). Czas UTC na początku linii.
+2026-11-30T17:14:21+0000 [atak] start: podmien_gcode.py --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 F3000 -> F9000
+2026-11-30T17:14:21+0000 [podmiana] AiTM na eth0: 10.10.11.254 <-> 10.10.11.11, podmiana F3000 -> F9000 na :8080 (proxy :8081)
+2026-11-30T17:14:37+0000 [podmiana] 10.10.11.254 -> 10.10.11.11: F3000 -> F9000 (żądanie nr 1)
+2026-11-30T17:15:37+0000 [podmiana] 10.10.11.254 -> 10.10.11.11: F3000 -> F9000 (żądanie nr 2)
+2026-11-30T17:15:56+0000 [podmiana] koniec: podmieniono 2 żądań
+2026-11-30T17:15:56+0000 [atak] koniec

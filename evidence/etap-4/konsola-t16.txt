@@ -1,0 +1,4 @@
+# Eksperyment T16: podmiana G-code w locie. Legalny SHA-256 blat-stolu.nc: 7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+[A] WYNIK: podmiana z biura UDANA (v0)
+[B] WYNIK: z biura podmiana NIEUDANA (segmentacja) - zgodnie z oczekiwaniem
+[C] WYNIK: z wnetrza Z1 podmiana UDANA (ryzyko ZG10)

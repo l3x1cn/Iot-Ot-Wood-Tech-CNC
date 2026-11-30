@@ -1,0 +1,35 @@
+chown: /mosquitto/config/mosquitto.conf: Read-only file system
+chown: /mosquitto/config/acl: Read-only file system
+chown: /mosquitto/secrets/passwd: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.key: Read-only file system
+chown: /mosquitto/certs/ca.crt: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.crt: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/config/mosquitto.conf: Read-only file system
+chown: /mosquitto/config/acl: Read-only file system
+chown: /mosquitto/secrets/passwd: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.key: Read-only file system
+chown: /mosquitto/certs/ca.crt: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.crt: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+2026-11-30T17:12:35: Warning: File /mosquitto/secrets/passwd has world readable permissions. Future versions will refuse to load this file.
+To fix this, use `chmod 0700 /mosquitto/secrets/passwd`.
+2026-11-30T17:12:35: Warning: File /mosquitto/secrets/passwd owner is not mosquitto. Future versions will refuse to load this file.To fix this, use `chown mosquitto /mosquitto/secrets/passwd`.
+2026-11-30T17:12:35: Warning: File /mosquitto/secrets/passwd group is not mosquitto. Future versions will refuse to load this file.
+2026-11-30T17:12:35: Warning: File /mosquitto/config/acl has world readable permissions. Future versions will refuse to load this file.
+To fix this, use `chmod 0700 /mosquitto/config/acl`.
+2026-11-30T17:12:35: Warning: File /mosquitto/config/acl owner is not mosquitto. Future versions will refuse to load this file.To fix this, use `chown mosquitto /mosquitto/config/acl`.
+2026-11-30T17:12:35: Warning: File /mosquitto/config/acl group is not mosquitto. Future versions will refuse to load this file.
+2026-11-30T17:12:37: New connection from 10.10.12.21:49425 on port 8883.
+2026-11-30T17:12:37: New client connected from 10.10.12.21:49425 as plc-odpylanie (p2, c1, k30, u'plc-odpylanie').
+2026-11-30T17:12:37: New connection from 10.10.11.11:35863 on port 8883.
+2026-11-30T17:12:37: New client connected from 10.10.11.11:35863 as cnc-1 (p2, c1, k30, u'cnc-1').
+2026-11-30T17:12:37: New connection from 10.10.11.12:48201 on port 8883.
+2026-11-30T17:12:37: New client connected from 10.10.11.12:48201 as cnc-2 (p2, c1, k30, u'cnc-2').
+2026-11-30T17:12:38: New connection from 10.10.30.14:55002 on port 8883.
+2026-11-30T17:12:38: New client connected from 10.10.30.14:55002 as auto-3475119F-1827-C7BD-1460-B73032898932 (p2, c1, k60, u'bramka').
+2026-11-30T17:12:38: New connection from 10.10.35.15:54748 on port 8883.
+2026-11-30T17:12:38: New client connected from 10.10.35.15:54748 as bramka-a15 (p2, c1, k60, u'bramka').
+2026-11-30T17:17:43: Client auto-3475119F-1827-C7BD-1460-B73032898932 disconnected.
