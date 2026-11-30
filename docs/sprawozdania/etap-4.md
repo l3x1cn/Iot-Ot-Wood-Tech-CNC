@@ -206,6 +206,7 @@ Testy na labach uruchamiają joby `e2e` i `e2e-v1` w CI.
 
 - AiTM działa przez przezroczyste proxy (przekierowanie nftables), a nie przez podmianę pakietów w kolejce jądra, bo kernel środowiska chmurowego nie ma modułu `nfnetlink_queue`. Skutek: obrabiarka widzi jako nadawcę adres atakującego, co ułatwia wykrycie (W2). Atak przez NFQUEUE zachowałby adres stacji CAD i zostawił tylko W1, W3 i W4.
 - Atakujący w Z1 (`atakujacy-z1`) to osobny kontener udający przejęte urządzenie. Samego przejęcia (np. drugiej obrabiarki) nie symulujemy.
+- Ruch wewnątrz strefy Z1 nie jest filtrowany: obrabiarki są we wspólnej sieci L2, a ruch między nimi omija fw-ot, dlatego zatrucie ARP w pozycji C działa (ryzyko rezydualne ZG25 i ZG10). W produkcji zalecamy izolację portów (protected ports albo private VLAN) na switchu komórki. W labie świadomie tego nie wdrażamy (zakres dydaktyczny, T36), zob. [ryzyko szczątkowe](../bezpieczenstwo.md#ryzyko-szczątkowe-i-wejście-do-t16).
 - Ryzyko oceniamy trzema poziomami, bez liczbowego prawdopodobieństwa i skutku. Wystarcza to do porównania `v0` z `v1`, ale nie do wyceny strat.
 - Incydent ma tylko dwie podmiany i 38 próbek z etykietą `atak`. To mało do uczenia modelu, dlatego zbiory dla Etapu 5 (T19) przygotujemy z dłuższego przebiegu.
 - Routing między strefami nie działa w kontenerze bez pełnego Dockera, więc pozycje B i C sprawdzamy w CI i na Debianie, a nagrania robimy na Debianie.
