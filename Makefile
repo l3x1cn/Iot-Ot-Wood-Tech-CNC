@@ -12,8 +12,9 @@ V1_USLUGI := fw-ot fw-it broker-lokalny cnc-1 cnc-2 plc-odpylanie serwer cad-sta
 CZAS ?= 60
 
 .PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl test-bramka \
+        test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza
+        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -26,6 +27,9 @@ help:
 	@echo "make test-pki      testy TLS/PKI na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-bramka   testy bramki Node-RED do chmury na dzialajacym labie v1 (najpierw make v1-up-atak)"
+	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
+	@echo "make test-tampering-v1 T16: ten sam atak z biura nieudany w v1 (najpierw make v1-up-atak)"
+	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -93,6 +97,16 @@ test-acl:
 test-bramka:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m bramka -v --junitxml=reports/junit-bramka.xml
+
+# Eksperyment T16: podmiana G-code w locie udana w labie v0 (job e2e); najpierw make v0-up-atak.
+test-tampering:
+	@mkdir -p reports
+	uv run --locked pytest tests/security/test_v0_tampering.py -m tampering -v --junitxml=reports/junit-tampering.xml
+
+# Eksperyment T16: ten sam atak z biura nieudany w labie v1 (job e2e-v1); najpierw make v1-up-atak.
+test-tampering-v1:
+	@mkdir -p reports
+	uv run --locked pytest tests/security/test_v1_tampering.py -m tampering -v --junitxml=reports/junit-tampering-v1.xml
 
 v0-up:
 	$(V0) up -d --build cnc-1 cnc-2 plc-odpylanie serwer cad-stacja
@@ -178,3 +192,10 @@ v0-przeplywy:
 # atakującego. Wynik w evidence/etap-3/. Lab musi być wyłączony (make v0-down); skrypt zatrzymuje go na końcu.
 v0-analiza:
 	@bash scripts/analiza_v0.sh
+
+# Eksperyment T16 (Tampering G-code): trzy pozycje atakującego — podmiana w locie z biura w v0 (udana),
+# ten sam atak z biura w v1 (nieudany, segmentacja) i podmiana z wnętrza strefy Z1 w v1 (udana, ryzyko
+# szczątkowe ZG10). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/. Oba laby
+# muszą być wyłączone (make v0-down v1-down); skrypt zatrzymuje je na końcu.
+t16:
+	@bash scripts/eksperyment_t16.sh

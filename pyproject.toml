@@ -30,6 +30,7 @@ markers = [
     "pki: test TLS/PKI na działającym labie v1 (tests/security, `make test-pki`)",
     "acl: test kont i ACL MQTT na działającym labie v1 (tests/security, `make test-acl`)",
     "bramka: test bramki Node-RED do chmury na działającym labie v1 (tests/security, `make test-bramka`)",
+    "tampering: eksperyment podmiany G-code w locie na działającym labie (tests/security, `make test-tampering` / `make test-tampering-v1`)",
 ]
 
 [tool.ruff]
