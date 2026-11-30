@@ -1,49 +1,37 @@
-"""Wspólne narzędzia testów na działającym labie: polecenia w kontenerach przez docker compose."""
+"""Fixtures testów na działającym labie; narzędzia (Lab, sondy, czekanie) są w tests/pomocnicze/lab.py."""
 
 import subprocess
-from pathlib import Path
+from collections.abc import Callable
 
 import pytest
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.lab import KORZEN, Lab
 
 
-class Lab:
-    def __init__(self, wersja: str) -> None:
-        self.compose = ["docker", "compose", "-f", str(KORZEN / "lab" / wersja / "compose.yaml"), "--profile", "atak"]
+def _uruchomiony_lab(wersja: str, polecenie: str) -> Lab:
+    lab = Lab(wersja)
+    try:
+        uruchomione = lab.uruchomione()
+    except subprocess.CalledProcessError as blad:
+        pytest.fail(f"lab {wersja}: docker compose ps nie działa ({blad.stderr.strip()}); najpierw {polecenie}")
+    if "biuro-pc" not in uruchomione:
+        pytest.fail(f"lab {wersja} nie działa: najpierw {polecenie}")
 
-    def exec(self, usluga: str, *polecenie: str, timeout: int = 30) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [*self.compose, "exec", "-T", usluga, *polecenie],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-
-    def logi(self, usluga: str) -> str:
-        return subprocess.run([*self.compose, "logs", "--no-log-prefix", usluga], capture_output=True, text=True).stdout
+    return lab
 
 
 @pytest.fixture(scope="session")
 def v0() -> Lab:
-    lab = Lab("v0")
-    wynik = subprocess.run([*lab.compose, "ps", "--status", "running", "--services"], capture_output=True, text=True)
-    if "biuro-pc" not in wynik.stdout.split():
-        pytest.fail("lab v0 nie działa: najpierw make v0-up-atak")
-    return lab
+    return _uruchomiony_lab("v0", "make v0-up-atak")
 
 
 @pytest.fixture(scope="session")
 def v1() -> Lab:
-    lab = Lab("v1")
-    wynik = subprocess.run([*lab.compose, "ps", "--status", "running", "--services"], capture_output=True, text=True)
-    if "biuro-pc" not in wynik.stdout.split():
-        pytest.fail("lab v1 nie działa: najpierw make v1-up-atak")
-    return lab
+    return _uruchomiony_lab("v1", "make v1-up-atak")
 
 
 @pytest.fixture
-def konto_mqtt():
+def konto_mqtt() -> Callable[[str], tuple[str, str]]:
     """Czyta konto MQTT (użytkownik, hasło) z wygenerowanego pliku sekretu labu v1 (lab/v1/secrets, poza repo)."""
 
     def czytaj(nazwa: str) -> tuple[str, str]:
@@ -55,3 +43,21 @@ def konto_mqtt():
         return dane["MQTT_USER"], dane["MQTT_PASSWORD"]
 
     return czytaj
+
+
+@pytest.fixture
+def podpis_programu() -> str:
+    """Podpis wydania legalnego programu blat-stolu.nc (make v1-podpisy; lab/v1/secrets/podpis, poza repo)."""
+    plik = KORZEN / "lab/v1/secrets/podpis/podpisy/blat-stolu.nc.sig"
+
+    return "".join(plik.read_text(encoding="utf-8").split())
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Marker `v0`/`v1` według użytej fixture, żeby `make test-v0` i `make test-v1` wybierały testy bez list plików."""
+    for item in items:
+        fixtury = getattr(item, "fixturenames", ())
+        for wersja in ("v0", "v1"):
+            if wersja in fixtury:
+                item.add_marker(getattr(pytest.mark, wersja))
