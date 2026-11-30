@@ -31,7 +31,7 @@ sys.path.insert(0, str(KORZEN / "lab/obrazy/sim"))
 
 from wtsim import cnc  # noqa: E402  (ścieżka do symulatorów dopiero wyżej)
 
-PROJEKTY = KORZEN / "lab/v0/serwer/projekty"  # te same pliki serwuje serwer projektów w v0 i v1
+PROJEKTY = KORZEN / "lab/wspolne/projekty"  # te same pliki serwuje serwer projektów w v0 i v1
 DT = 0.1  # [s] krok symulacji i okres próbkowania (10 Hz)
 PROG_W4 = cnc.PRAD_PRZECIAZENIE  # 20 A: próg wskaźnika W4 z T17 (reguła progowa, punkt odniesienia dla T20)
 CISZA = (2.0, 5.0)  # [s] losowa cisza przed i po programie
@@ -56,7 +56,7 @@ class Wariant:
     """Program wykonywany w próbce: legalny plik z serwera projektów albo jego zmiana w stylu ataku T16."""
 
     nazwa: str
-    program: str  # plik w lab/v0/serwer/projekty
+    program: str  # plik w lab/wspolne/projekty
     zamiany: tuple[tuple[str, str], ...] = ()  # (szukaj, wstaw) jak `podmien_gcode.py --szukaj --wstaw`
     opis: str = ""
 

@@ -16,6 +16,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
+OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
 V1=(docker compose -f lab/v1/compose.yaml --profile atak)
 BIURO=("${V1[@]}" exec -T biuro-pc)
 OUT=evidence/etap-3
@@ -23,7 +25,7 @@ CZAS=140 # długość nagrania [s]
 # Nagrywane mosty Dockera (strefy z docs/architektura/strefy-i-conduity.md) i nazwy plików.
 declare -A SIECI=([wt1-z1]=v1-z1-komorka [wt1-z2]=v1-z2-odpylanie [wt1-z4]=v1-z4-operacje
   [wt1-z6]=v1-z6-biuro [wt1-internet]=v1-internet)
-TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark wood-tech/atakujacy:dev
+TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY"
   -n -o mqtt.show_msg_as_text:TRUE)
 KONSOLA=$OUT/konsola-biuro-pc-v1.txt
 
@@ -53,11 +55,11 @@ do_sekundy() {
 
 mkdir -p "$OUT"
 rm -f "$OUT"/v1-*.pcap "$OUT"/zrzut-v1-*.txt "$KONSOLA" "$OUT/logi-labu-v1.txt" "$OUT/zapory-v1.txt"
-make v1-certs v1-passwd
-"${V1[@]}" up --no-start --build
+make v1-certs v1-passwd obrazy
+"${V1[@]}" up --no-start
 for most in "${!SIECI[@]}"; do
-  docker run -d --rm --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
-    -v "$PWD/$OUT:/cap" --entrypoint timeout wood-tech/router:dev "$CZAS" \
+  docker run -d --rm --no-healthcheck --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
+    -v "$PWD/$OUT:/cap" --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" \
     tcpdump -i "$most" -nn -U -w "/cap/${SIECI[$most]}.pcap" >/dev/null
 done
 sleep 2

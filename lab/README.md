@@ -1,10 +1,10 @@
 # Lab Wood-Tech CNC
 
-Symulowana fabryka w Docker Compose. Wszystkie urządzenia, router i „chmura” to kontenery; lab nie ma wyjścia do prawdziwego internetu.
+Symulowana fabryka w Docker Compose. Wszystkie urządzenia, router i „chmura” to kontenery. Mosty sieci labu nie mają adresu hosta (`inhibit_ipv4`), więc lab nie ma wyjścia do hosta ani do prawdziwego internetu, nawet gdy kontener zmieni sobie trasę.
 
 ## Wymagania (Debian)
 
-- Docker Engine z pluginem compose (`docker-ce`, `docker-compose-plugin` z repozytorium Dockera), użytkownik w grupie `docker`;
+- Docker Engine z pluginami compose i buildx (`docker-ce`, `docker-compose-plugin`, `docker-buildx-plugin` z repozytorium Dockera), użytkownik w grupie `docker`;
 - `make`, `tcpdump` i `openssl` (`sudo apt install make tcpdump openssl`) oraz mise z narzędziami z `mise.toml` (`make doctor` sprawdza całość);
 - Wireshark na komputerze, na którym oglądamy ruch (może być Windows, patrz niżej).
 
@@ -19,6 +19,8 @@ make v0-logs      # logi symulatorów (JSON)
 make v0-mqtt      # cała telemetria widziana w brokerze „w chmurze”
 make v0-down
 ```
+
+`make v0-up` buduje obrazy (`docker buildx bake`, definicja w `docker-bake.hcl`); `BUDUJ=nie` stawia lab z obrazów pobranych przez `make pull` (np. z GHCR).
 
 ### Topologia
 

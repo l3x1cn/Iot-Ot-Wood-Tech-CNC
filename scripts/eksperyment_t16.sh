@@ -13,11 +13,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
+OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
 OUT=evidence/etap-4
 PODMIEN=/usr/local/bin/podmien_gcode.py
-TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark wood-tech/atakujacy:dev -n)
+TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY" -n)
 KONSOLA=$OUT/konsola-t16.txt
-LEGALNY=$(sha256sum lab/v0/serwer/projekty/blat-stolu.nc | cut -d' ' -f1)
+LEGALNY=$(sha256sum lab/wspolne/projekty/blat-stolu.nc | cut -d' ' -f1)
 
 mkdir -p "$OUT"
 rm -f "$OUT"/v0-zaklad.pcap "$OUT"/v1-z1-komorka.pcap "$OUT"/v1-z6-biuro.pcap "$OUT"/zrzut-t16-*.txt "$KONSOLA" "$OUT"/logi-*.txt "$OUT/zapory-v1.txt"
@@ -31,8 +33,8 @@ wynik() {
 
 # Nagrywarka na mostach hosta (bez sudo, tcpdump z obrazu routera).
 nagraj() {
-  docker run -d --rm --name "wt-t16-$2" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
-    -v "$PWD/$OUT:/cap" --entrypoint timeout wood-tech/router:dev "$CZAS" \
+  docker run -d --rm --no-healthcheck --name "wt-t16-$2" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
+    -v "$PWD/$OUT:/cap" --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" \
     tcpdump -i "$1" -nn -U -w "/cap/$2.pcap" >/dev/null
 }
 
@@ -65,7 +67,8 @@ czekaj_na_podmiane() {
 # ---------------------------------------------------------------------------------------------------
 COMPOSE=lab/v0/compose.yaml
 CZAS=130
-docker compose -f "$COMPOSE" --profile atak up -d --build
+make obrazy
+docker compose -f "$COMPOSE" --profile atak up -d --wait --wait-timeout 120
 echo "[A] v0: czekam na pierwszy legalny program"
 czekaj_na_legalny
 nagraj wt0-zaklad v0-zaklad
@@ -99,7 +102,7 @@ docker compose -f "$COMPOSE" --profile atak down
 COMPOSE=lab/v1/compose.yaml
 CZAS=170
 make v1-certs v1-passwd
-docker compose -f "$COMPOSE" --profile atak up -d --build
+docker compose -f "$COMPOSE" --profile atak up -d --wait --wait-timeout 120
 echo "[B/C] v1: czekam na pierwszy legalny program przez zaporę OT"
 czekaj_na_legalny
 nagraj wt1-z1 v1-z1-komorka

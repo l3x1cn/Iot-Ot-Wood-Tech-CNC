@@ -13,11 +13,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
+OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
 V0=(docker compose -f lab/v0/compose.yaml --profile atak)
 BIURO=("${V0[@]}" exec -T biuro-pc)
 OUT=evidence/etap-3
 CZAS=110 # długość nagrania [s]
-TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark wood-tech/atakujacy:dev
+TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY"
   -n -o mqtt.show_msg_as_text:TRUE)
 KONSOLA=$OUT/konsola-biuro-pc.txt
 
@@ -46,10 +48,11 @@ do_sekundy() {
 
 mkdir -p "$OUT"
 rm -f "$OUT"/*.pcap "$OUT"/zrzut-*.txt "$KONSOLA" "$OUT/logi-labu.txt"
-"${V0[@]}" up --no-start --build
+make obrazy
+"${V0[@]}" up --no-start
 for siec in zaklad internet; do
-  docker run -d --rm --name "wt-analiza-$siec" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
-    -v "$PWD/$OUT:/cap" --entrypoint timeout wood-tech/router:dev "$CZAS" \
+  docker run -d --rm --no-healthcheck --name "wt-analiza-$siec" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
+    -v "$PWD/$OUT:/cap" --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" \
     tcpdump -i "wt0-$siec" -nn -U -w "/cap/v0-$siec.pcap" >/dev/null
 done
 sleep 2

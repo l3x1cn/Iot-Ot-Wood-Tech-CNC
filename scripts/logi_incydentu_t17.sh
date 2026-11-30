@@ -19,10 +19,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
+OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
 OUT=evidence/etap-4
 COMPOSE=(docker compose -f lab/v1/compose.yaml --profile atak)
-TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark wood-tech/atakujacy:dev -n)
-LEGALNY=$(sha256sum lab/v0/serwer/projekty/blat-stolu.nc | cut -d' ' -f1)
+TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY" -n)
+LEGALNY=$(sha256sum lab/wspolne/projekty/blat-stolu.nc | cut -d' ' -f1)
 NORMA=100    # s normalnej pracy przed atakiem (co najmniej jeden legalny program na cnc-1)
 ATAK=90      # s działania narzędzia AiTM
 PO=110       # s po ataku (powrót do legalnego programu)
@@ -55,8 +57,8 @@ skroty_cnc1() {
     cut -d'"' -f4
 }
 
-make v1-certs v1-passwd
-"${COMPOSE[@]}" up -d --build
+make v1-certs v1-passwd obrazy
+"${COMPOSE[@]}" up -d --wait --wait-timeout 120
 echo "[T17] czekam na pierwszy legalny program na cnc-1 (przez zaporę OT)"
 for _ in $(seq 1 50); do
   skroty_cnc1 | grep -q "$LEGALNY" && break
@@ -64,8 +66,8 @@ for _ in $(seq 1 50); do
 done
 
 # Nagranie strefy Z1 przez cały przebieg (tcpdump z obrazu routera w sieci hosta, bez sudo).
-docker run -d --rm --name wt-t17-z1 --net host --cap-add NET_RAW --cap-add NET_ADMIN -v "$PWD/$OUT:/cap" \
-  --entrypoint timeout wood-tech/router:dev "$CZAS" tcpdump -i wt1-z1 -nn -U -w /cap/t17-z1-komorka.pcap >/dev/null
+docker run -d --rm --no-healthcheck --name wt-t17-z1 --net host --cap-add NET_RAW --cap-add NET_ADMIN -v "$PWD/$OUT:/cap" \
+  --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" tcpdump -i wt1-z1 -nn -U -w /cap/t17-z1-komorka.pcap >/dev/null
 
 # Telemetria z brokera A14: subskrypcja kontem `bramka` (w ACL tylko odczyt telemetrii), znacznik czasu brokera.
 # Hasło czytamy z lab/v1/secrets (poza repo); do dowodów trafia tylko treść wiadomości.

@@ -1,0 +1,13 @@
+# Wyjątki bramek Trivy (make trivy-config, make trivy-obrazy). Każdy wpis: uzasadnienie i termin przeglądu.
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "lab/obrazy/router/Dockerfile"
+      - "lab/obrazy/atakujacy/Dockerfile"
+      - "lab/obrazy/sim/Dockerfile"
+      - "lab/obrazy/bramka/Dockerfile"
+    statement: >-
+      Obrazy startują jako root tylko po to, żeby ustawić trasy przez zapory labu: router i atakujący z
+      założenia działają jako root (nftables, narzędzia testowe), sim zaraz przechodzi na UID 10001
+      (wtsim/brama.py), a bramka na node-red (lab/obrazy/bramka/start.sh). Przegląd: 2027-06-30.
+    expired_at: 2027-06-30

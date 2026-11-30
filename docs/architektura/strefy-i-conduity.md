@@ -186,5 +186,5 @@ Ryzyka, które zostają:
 ## Co z tego wynika dla kolejnych zadań
 
 - **T06:** SL-T dla stref Z1–Z7. Z8 jest strefą zewnętrzną, poza kontrolą zakładu.
-- **T09:** sieci Dockera `internal` dla stref Z1–Z6 i Z8 (Z7 jest poza symulacją), kontenery fw-it i fw-ot z interfejsami z tabeli zapór, reguły z kanałów bez `*`. Testy odwrotne do `v0`: z biura nie ma połączenia z obrabiarką na 8080, z PLC na 502, z serwerem projektów na 80 ani z brokerem A14. Kanały MQTT mogą do czasu T10 działać na 1883 bez TLS.
+- **T09:** sieci Dockera dla stref Z1–Z6 i Z8 (Z7 jest poza symulacją) bez adresu hosta na moście (`inhibit_ipv4`, T28; sieć `internal` nie wystarcza, bo jej most ma adres hosta), kontenery fw-it i fw-ot z interfejsami z tabeli zapór, reguły z kanałów bez `*`. Testy odwrotne do `v0`: z biura nie ma połączenia z obrabiarką na 8080, z PLC na 502, z serwerem projektów na 80 ani z brokerem A14. Kanały MQTT mogą do czasu T10 działać na 1883 bez TLS.
 - **T10–T12:** broker A14 tylko na 8883 z TLS. Konta i ACL zgodne z kanałami: bramka tylko czyta, a tematy komend obsługuje tylko lokalny broker. Bramka A15 jest jedynym klientem brokera w chmurze.

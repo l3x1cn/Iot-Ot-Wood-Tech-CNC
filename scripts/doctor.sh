@@ -82,9 +82,15 @@ if [ "$docker_ok" -eq 1 ]; then
   else
     fail "brak pluginu docker compose" "sudo apt install docker-compose-plugin (repozytorium Dockera)"
   fi
+  if buildx_out=$(docker buildx version 2>/dev/null); then
+    ok "Docker Buildx $(printf '%s' "$buildx_out" | cut -d' ' -f2)"
+  else
+    fail "brak pluginu docker buildx" "sudo apt install docker-buildx-plugin (repozytorium Dockera)"
+  fi
 else
   skip "pamięć dla Dockera (brak dostępu do Dockera)"
   skip "Docker Compose (brak dostępu do Dockera)"
+  skip "Docker Buildx (brak dostępu do Dockera)"
 fi
 
 echo "== Inne narzędzia =="

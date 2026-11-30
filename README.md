@@ -28,7 +28,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 
 ## Przygotowanie środowiska
 
-Wymagania: Debian z Docker Engine i pluginem compose (użytkownik w grupie `docker`), [mise](https://mise.jdx.dev/getting-started.html) 2026.10.25 lub nowsze, git, GNU make, tcpdump, openssl.
+Wymagania: Debian z Docker Engine z pluginami compose i buildx (użytkownik w grupie `docker`), [mise](https://mise.jdx.dev/getting-started.html) 2026.10.25 lub nowsze, git, GNU make, tcpdump, openssl.
 
 ```bash
 mise install                  # narzędzia w wersjach z mise.toml
@@ -41,7 +41,7 @@ uvx pre-commit@4.7.0 install  # hook gitleaks przed commitem, raz po klonie
 
 ```bash
 make v0-up-atak      # sieć niebezpieczna v0 z przejętym komputerem biurowym
-make test-security   # testy potwierdzające podatności v0 (raport w reports/)
+make test-v0         # wszystkie testy na labie v0 (raport w reports/)
 make v0-mqtt         # telemetria widoczna w brokerze „w chmurze”
 make v0-down
 ```

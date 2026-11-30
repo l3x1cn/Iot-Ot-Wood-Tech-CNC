@@ -31,7 +31,7 @@ Jedna próbka to jeden przebieg programu na świeżej maszynie: 2–5 s postoju,
 
 ## Warianty
 
-Programy pochodzą z serwera projektów (`lab/v0/serwer/projekty/`, ten sam katalog serwuje `v1`). Anomalie
+Programy pochodzą z serwera projektów (`lab/wspolne/projekty/`, ten sam katalog serwują `v0` i `v1`). Anomalie
 powstają tak jak w [`podmien_gcode.py`](../../lab/obrazy/atakujacy/podmien_gcode.py): zamiana jednego
 tokenu w całym programie.
 

@@ -7,54 +7,73 @@
 #   biurem i internetem. Biuro i OT nie mają wspólnej zapory, więc nie ma z biura drogi do OT;
 # - maszyny publikują telemetrię do lokalnego brokera A14 w Z4 (nie wprost do chmury);
 # - ruch między strefami idzie tylko przez zaporę: hosty mają trasę domyślną przez swój interfejs
-#   zapory, a Docker izoluje mosty, więc host nie przełoży pakietu między strefami z pominięciem zapory.
+#   zapory, a mosty sieci labu nie mają adresu hosta (inhibit_ipv4), więc host nie routuje ruchu labu,
+#   a kontenery, także z NET_ADMIN, nie widzą jego usług ani internetu.
 #
 # MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery A14 i w chmurze mają
 # certy z własnego CA (lab/v1/certs), a hasła i pliki haseł generuje make v1-passwd (lab/v1/secrets, poza
 # repo); każde urządzenie publikuje i czyta tylko swoje tematy. Bramkę Node-RED do chmury daje T12.
 # Kanały C05/C06/C08/C10 dotyczą aktywów poza symulacją.
 #
+# Obrazy buduje docker-bake.hcl (make obrazy), compose ich nie buduje; nazwy obrazów wybierają WT_REJESTR
+# i WT_TAG (domyślnie wood-tech/<obraz>:dev).
+#
 # Uruchomienie: make v1-up (lab) albo make v1-up-atak (z komputerem biurowym do testów segmentacji).
 name: wt-v1
 
 x-sim: &sim
-  build: ../obrazy/sim
-  image: wood-tech/sim:dev
-  cap_add: [NET_ADMIN]   # tylko do ustawienia trasy domyślnej przez zaporę (wtsim.brama)
+  image: ${WT_REJESTR:-wood-tech}/sim:${WT_TAG:-dev}
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # NET_ADMIN do trasy domyślnej przez zaporę, SETUID/SETGID do przejścia wtsim.brama na UID 10001
+  cap_add: [NET_ADMIN, SETUID, SETGID]
   restart: unless-stopped
   mem_limit: 96m
   volumes: [./certs/ca/ca.crt:/certs/ca.crt:ro]   # CA do weryfikacji brokera MQTT po TLS (T10)
 
+# Zdrowy, gdy symulator jest połączony z brokerem (bicie serca z wtsim.zdrowie).
+x-zdrowie-sim: &zdrowie-sim
+  test: ["CMD", "python", "-m", "wtsim.zdrowie"]
+  interval: 2s
+  timeout: 2s
+  start_period: 10s
+  retries: 30
+
 networks:
   z1-komorka:
-    driver_opts: { com.docker.network.bridge.name: wt1-z1, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z1, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.11.0/24 }] }
   z2-odpylanie:
-    driver_opts: { com.docker.network.bridge.name: wt1-z2, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z2, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.12.0/24 }] }
   z3-nadzor:
-    driver_opts: { com.docker.network.bridge.name: wt1-z3, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z3, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.20.0/24 }] }
   z4-operacje:
-    driver_opts: { com.docker.network.bridge.name: wt1-z4, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z4, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.30.0/24 }] }
   z5-idmz:
-    driver_opts: { com.docker.network.bridge.name: wt1-z5, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z5, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.35.0/24 }] }
   z6-biuro:
-    driver_opts: { com.docker.network.bridge.name: wt1-z6, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-z6, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 10.10.40.0/24 }] }
   z8-internet:
-    driver_opts: { com.docker.network.bridge.name: wt1-internet, com.docker.network.bridge.enable_ip_masquerade: "false" }
+    driver_opts: { com.docker.network.bridge.name: wt1-internet, com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.inhibit_ipv4: "true" }
     ipam: { config: [{ subnet: 203.0.113.0/24 }] }
 
 services:
   # Zapora OT (A16): styk stref OT (Z1–Z4) z IDMZ (Z5). Reguły conduitów K1–K5 w fw-ot/nftables.nft.
   fw-ot:
-    build: ../obrazy/router
-    image: wood-tech/router:dev
+    image: ${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}
     hostname: fw-ot
+    cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
     sysctls: { net.ipv4.ip_forward: "1" }
     volumes: [./fw-ot/nftables.nft:/etc/router/nftables.nft:ro]
     networks:
@@ -68,10 +87,12 @@ services:
 
   # Zapora IT (A07, dawny router): styk IDMZ (Z5) i biura (Z6) z internetem (Z8). NAT i kanały K6–K9.
   fw-it:
-    build: ../obrazy/router
-    image: wood-tech/router:dev
+    image: ${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}
     hostname: fw-it
+    cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
     sysctls: { net.ipv4.ip_forward: "1" }
     volumes: [./fw-it/nftables.nft:/etc/router/nftables.nft:ro]
     networks:
@@ -84,9 +105,10 @@ services:
   # A14: lokalny broker MQTT w strefie operacji. Maszyny piszą tu telemetrię, zamiast wprost do chmury.
   # Tylko TLS na 8883 (T10), cert z własnego CA; ACL daje T11. Trasa zwrotna do Z1/Z2 przez fw-ot.
   broker-lokalny:
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279
     hostname: broker-lokalny
     cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
     command: ["/bin/sh", "-c", "ip route replace default via 10.10.30.254 && exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"]
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
@@ -102,6 +124,7 @@ services:
     <<: *sim
     hostname: cnc-1
     command: ["python", "-m", "wtsim.cnc"]
+    healthcheck: *zdrowie-sim
     environment: { BRAMA: 10.10.11.254, CNC_ID: cnc-1, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
     env_file: [./secrets/cnc-1.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.11 } }
@@ -111,6 +134,7 @@ services:
     <<: *sim
     hostname: cnc-2
     command: ["python", "-m", "wtsim.cnc"]
+    healthcheck: *zdrowie-sim
     environment: { BRAMA: 10.10.11.254, CNC_ID: cnc-2, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
     env_file: [./secrets/cnc-2.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.12 } }
@@ -120,6 +144,7 @@ services:
     <<: *sim
     hostname: plc-odpylanie
     command: ["python", "-m", "wtsim.plc"]
+    healthcheck: *zdrowie-sim
     environment: { BRAMA: 10.10.12.254, PLC_ID: plc-odpylanie, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
     env_file: [./secrets/plc-odpylanie.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z2-odpylanie: { ipv4_address: 10.10.12.21 } }
@@ -127,9 +152,10 @@ services:
 
   # A04: serwer projektów. W strefie operacji razem ze stacją CAD/CAM (przepływ F04 w jednej strefie).
   serwer:
-    image: nginx:1.28-alpine
+    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
     hostname: serwer
-    volumes: [../v0/serwer/projekty:/usr/share/nginx/html/projekty:ro]
+    security_opt: ["no-new-privileges:true"]
+    volumes: [../wspolne/projekty:/usr/share/nginx/html/projekty:ro]
     networks: { z4-operacje: { ipv4_address: 10.10.30.31 } }
     mem_limit: 32m
     restart: unless-stopped
@@ -154,8 +180,9 @@ services:
   # A09: broker w chmurze. W v1 tylko TLS na 8883 (T10, własny CA); jedynym klientem będzie bramka
   # Node-RED z IDMZ (T12), więc na razie czeka. Własna konfiguracja, by broker w v0 pozostał jawny (as-is).
   chmura-mqtt:
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279
     hostname: chmura-mqtt
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ./mosquitto/chmura.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/chmura-mqtt:/mosquitto/certs:ro
@@ -170,25 +197,17 @@ services:
   # subskrybuje chmury (F07), więc z chmury nie ma drogi powrotnej do OT. Konto `bramka` ma w ACL tylko
   # odczyt na A14 i zapis do wood-tech/chmura/# na A09. Hasło wstrzykuje env_file (poza repo), a dane
   # logowania w przepływie to ${ENV} w flows_cred.json (bez sekretów w repo, credentialSecret:false).
-  # NET_ADMIN i user 0:0 są tylko po to, by ustawić trasy przez obie zapory: do Z4 (A14) przez fw-ot,
-  # domyślną (chmura) przez fw-it. Obraz Node-RED nie ma helpera do zrzutu uprawnień (brak su-exec/gosu),
-  # więc proces działa jako root w kontenerze — dopuszczalne w labie: dokładany jest tylko jeden
-  # capability, konfiguracja montowana tylko do odczytu, edytor i API admina wyłączone (settings.js).
+  # Root w kontenerze ustawia tylko trasy przez obie zapory (do Z4 przez fw-ot, domyślną przez fw-it),
+  # a Node-RED działa jako node-red (lab/obrazy/bramka/start.sh); NET_ADMIN, SETUID i SETGID służą
+  # skryptowi startowemu. Konfiguracja montowana tylko do odczytu, edytor i API admina wyłączone.
   bramka:
-    image: nodered/node-red:4.0.9
+    image: ${WT_REJESTR:-wood-tech}/bramka:${WT_TAG:-dev}
     hostname: bramka
-    user: "0:0"
-    cap_add: [NET_ADMIN]
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >-
-        ip route add 10.10.30.0/24 via 10.10.35.253 &&
-        ip route replace default via 10.10.35.254 &&
-        mkdir -p /data/certs &&
-        cp /config/flows.json /config/flows_cred.json /config/settings.js /data/ &&
-        cp /certs/ca.crt /data/certs/ca.crt &&
-        exec node-red --userDir /data --settings /data/settings.js
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID]
+    environment: { BRAMA: 10.10.35.254, TRASY: "10.10.30.0/24=10.10.35.253" }
     env_file: [./secrets/bramka.env]   # MQTT_USER/MQTT_PASSWORD konta bramki (T11/T12, poza repo)
     volumes:
       - ./bramka:/config:ro                       # flows.json, flows_cred.json, settings.js
@@ -201,10 +220,11 @@ services:
   # Przejęty komputer biurowy w strefie biura. Uruchamiany tylko z profilem `atak`: make v1-up-atak.
   # Służy do testów segmentacji: z biura nie ma drogi do stref OT ani do brokera w chmurze.
   biuro-pc:
-    build: ../obrazy/atakujacy
-    image: wood-tech/atakujacy:dev
+    image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]
     hostname: biuro-pc
+    init: true
+    security_opt: ["no-new-privileges:true"]
     cap_add: [NET_ADMIN, NET_RAW]
     environment: { BRAMA: 10.10.40.254 }
     networks: { z6-biuro: { ipv4_address: 10.10.40.66 } }
@@ -216,10 +236,11 @@ services:
   # Pokazuje ryzyko szczątkowe ZG10: kanał C01 nadal jawnym HTTP bez kontroli integralności, więc z wnętrza
   # strefy G-code da się podmienić w locie (ten sam skutek co atak z biura w v0). Tylko profil `atak`.
   atakujacy-z1:
-    build: ../obrazy/atakujacy
-    image: wood-tech/atakujacy:dev
+    image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]
     hostname: atakujacy-z1
+    init: true
+    security_opt: ["no-new-privileges:true"]
     cap_add: [NET_ADMIN, NET_RAW]
     environment: { BRAMA: 10.10.11.254 }
     networks: { z1-komorka: { ipv4_address: 10.10.11.66 } }
