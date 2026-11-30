@@ -18,11 +18,12 @@ package = false
 dev = ["pytest>=9.1.1"]
 
 [tool.pytest.ini_options]
-# `make unit` (job unit w CI): testy jednostkowe symulatorów i spójności dokumentacji z labem, bez Dockera.
+# `make unit` (job unit w CI): testy jednostkowe symulatorów, skryptów analizy i spójności dokumentacji z labem,
+# bez Dockera.
 # Testy na działającym labie są w tests/security (marker security, `make test-security`), poza testpaths.
 # --strict-markers: literówka w markerze to błąd zbierania.
-testpaths = ["lab/obrazy/sim/tests", "tests/dokumentacja"]
-pythonpath = ["lab/obrazy/sim"]
+testpaths = ["lab/obrazy/sim/tests", "tests/dokumentacja", "tests/skrypty"]
+pythonpath = ["lab/obrazy/sim", "scripts"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [
     "security: test bezpieczeństwa na działającym labie v0 (tests/security, `make test-security`)",

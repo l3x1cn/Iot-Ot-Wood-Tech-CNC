@@ -159,3 +159,16 @@ make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), d
 W `v1` z biura (Z6) atak nie przechodzi, ale z przejętego urządzenia w strefie komórki (`atakujacy-z1` w Z1)
 nadal tak — segmentacja nie zastępuje kontroli integralności C01 (KP01). To ryzyko szczątkowe pokazuje
 `make t16`.
+
+## Logi incydentu T17
+
+`make t17` odtwarza incydent z pozycji C eksperymentu T16 (lab `v1`, podmiana z wnętrza strefy Z1) z okresem
+normalnej pracy przed i po ataku i zbiera ślady ze wszystkich źródeł: logi obrabiarki i stacji CAD, log i
+telemetrię brokera A14, liczniki i tablicę sąsiadów zapory fw-ot, tablicę ARP obrabiarki oraz nagranie strefy
+Z1. [`scripts/os_czasu_incydentu.py`](../scripts/os_czasu_incydentu.py) składa z nich oś czasu ze wskaźnikami
+W1–W4 i telemetrię z etykietą `normalny`/`atak` pod AI w Etapie 5. Opis:
+[`docs/eksperymenty/t17-logi-incydentu.md`](../docs/eksperymenty/t17-logi-incydentu.md).
+
+```bash
+make v1-down && make t17   # ok. 6 min, wynik w evidence/etap-4/t17-*
+```

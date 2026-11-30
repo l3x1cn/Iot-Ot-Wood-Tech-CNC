@@ -20,7 +20,7 @@ KONSOLA=$OUT/konsola-t16.txt
 LEGALNY=$(sha256sum lab/v0/serwer/projekty/blat-stolu.nc | cut -d' ' -f1)
 
 mkdir -p "$OUT"
-rm -f "$OUT"/*.pcap "$OUT"/zrzut-t16-*.txt "$KONSOLA" "$OUT"/logi-*.txt "$OUT/zapory-v1.txt"
+rm -f "$OUT"/v0-zaklad.pcap "$OUT"/v1-z1-komorka.pcap "$OUT"/v1-z6-biuro.pcap "$OUT"/zrzut-t16-*.txt "$KONSOLA" "$OUT"/logi-*.txt "$OUT/zapory-v1.txt"
 echo "# Eksperyment T16: podmiana G-code w locie. Legalny SHA-256 blat-stolu.nc: $LEGALNY" >"$KONSOLA"
 
 # Wynik etapu: na ekran i do konsoli atakującego (podsumowanie na końcu czyta ją po słowie WYNIK).
@@ -158,4 +158,4 @@ docker compose -f "$COMPOSE" --profile atak down
 echo
 echo "=== Podsumowanie (konsola-t16.txt) ==="
 grep WYNIK "$KONSOLA" 2>/dev/null || grep -h "WYNIK" "$OUT"/*.txt 2>/dev/null || true
-ls -l "$OUT"
+ls -l "$OUT" | grep -v ' t17-'

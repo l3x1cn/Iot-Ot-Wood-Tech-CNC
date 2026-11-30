@@ -1,0 +1,51 @@
+# Pozycja C (v1, wnętrze Z1): atakujący w strefie komórki podmienia G-code w locie mimo segmentacji.
+# Legalny SHA-256 blat-stolu.nc: 7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+# Wykonane przez cnc-1 (program_wczytany):
+#   7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+#   cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea
+
+
+===================================================================
+Follow: tcp,ascii
+Filter: tcp.stream eq 7
+Node 0: 10.10.11.66:55256
+Node 1: 10.10.11.11:8080
+413
+POST /program HTTP/1.1
+Accept-Encoding: identity
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 189
+Host: 10.10.11.11:8080
+User-Agent: Python-urllib/3.13
+X-Program: blat-stolu.nc
+Connection: close
+
+; Blat stolu 1200x800, plyta MDF 18 mm, frez 8 mm
+G21 G90
+M3 S18000
+G0 Z5
+G0 X0 Y0
+G1 Z-6 F1500
+G1 X1200 F9000
+G1 Y800
+G1 X0
+G1 Y0
+G1 Z-12 F1500
+G1 X1200 F9000
+G1 Y800
+G1 X0
+G1 Y0
+G0 Z5
+M5
+
+	146
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Mon, 30 Nov 2026 17:11:16 GMT
+Content-Type: application/json
+Content-Length: 117
+
+
+	117
+{"nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea", "ruchy": 13}
+===================================================================

@@ -1,0 +1,16 @@
+brama: trasa domyslna przez 10.10.11.254
+{"ts": "2026-11-30T17:12:37+0000", "zrodlo": "cnc-1", "zdarzenie": "start", "http_port": 8080}
+{"ts": "2026-11-30T17:12:37+0000", "zrodlo": "cnc-1", "zdarzenie": "mqtt_polaczono", "broker": "10.10.30.14:8883", "kod": "Success"}
+{"ts": "2026-11-30T17:12:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13}
+{"ts": "2026-11-30T17:12:57+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}
+{"ts": "2026-11-30T17:13:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13}
+{"ts": "2026-11-30T17:13:57+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}
+{"ts": "2026-11-30T17:14:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.11.66", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea", "ruchy": 13}
+{"ts": "2026-11-30T17:14:50+0000", "zrodlo": "cnc-1", "zdarzenie": "przeciazenie_wrzeciona", "prad_A": 27.345, "program": "blat-stolu.nc"}
+{"ts": "2026-11-30T17:14:57+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea"}
+{"ts": "2026-11-30T17:15:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.11.66", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea", "ruchy": 13}
+{"ts": "2026-11-30T17:15:50+0000", "zrodlo": "cnc-1", "zdarzenie": "przeciazenie_wrzeciona", "prad_A": 27.158, "program": "blat-stolu.nc"}
+{"ts": "2026-11-30T17:15:57+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea"}
+{"ts": "2026-11-30T17:16:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13}
+{"ts": "2026-11-30T17:16:57+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}
+{"ts": "2026-11-30T17:17:37+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13}

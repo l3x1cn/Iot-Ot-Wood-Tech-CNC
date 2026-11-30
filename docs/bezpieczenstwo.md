@@ -166,4 +166,4 @@ Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–K
 2. **Ruch wewnątrz strefy nie jest filtrowany (ZG25).** Zapory dzielą strefy, ale nie urządzenia w jednej strefie.
 3. **Modbus nie ma uwierzytelnienia (ZG16, ZG26, ZG38).** PLC chroni tylko kanał C05 z jednym klientem. Panel HMI jest poza symulacją, a drugi scenariusz ataku na odpylanie (T26) sprawdzi, czy z innej strefy da się do PLC dotrzeć.
 4. **Hasła zamiast certyfikatów klientów (ZG33).** Skradzione hasło urządzenia działa z każdego hosta w strefie, z której jest kanał do brokera. Zamyka to mTLS (T25).
-5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory i broker logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbierze T17.
+5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory i broker logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera [T17](eksperymenty/t17-logi-incydentu.md): ślady podmiany G-code z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy Z1 w jednej osi czasu; podgląd na bieżąco da T27.
