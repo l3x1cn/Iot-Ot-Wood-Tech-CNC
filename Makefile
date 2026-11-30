@@ -14,7 +14,7 @@ CZAS ?= 60
 .PHONY: help doctor lint unit gitleaks trivy-config test-security test-segmentacja test-pki test-acl test-bramka \
         test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu
+        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -32,6 +32,7 @@ help:
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min)"
 	@echo "make t17           T17: incydent z wnetrza Z1 w v1, slady ze wszystkich zrodel i os czasu w evidence/etap-4/ (ok. 6 min)"
 	@echo "make t17-os-czasu  T17: os czasu od nowa z plikow t17-* w evidence/etap-4/ (bez labu)"
+	@echo "make t19           T19: zbiory pradu wrzeciona do Edge Impulse w edge-ai/dane/ (bez labu, kilka sekund)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -213,3 +214,8 @@ t17:
 t17-os-czasu:
 	python3 scripts/os_czasu_incydentu.py evidence/etap-4 \
 	  --legalny $$(sha256sum lab/v0/serwer/projekty/blat-stolu.nc | cut -d' ' -f1)
+
+# Zbiory prądu wrzeciona T19 do Edge Impulse (Etap 5): trening tylko z pracy normalnej, test z normą i anomaliami
+# w stylu ataku T16. Model prądu z wtsim.cnc, próbkowanie 10 Hz, stałe ziarna. Wynik: edge-ai/dane/.
+t19:
+	uv run --locked python scripts/dane_pradu_t19.py
