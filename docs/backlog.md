@@ -55,7 +55,7 @@ Dane prądu wrzeciona, model TinyML w Edge Impulse, kwantyzacja, alarm lokalny n
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
 | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) Dane prądu wrzeciona | Zbiory treningowy (tylko praca normalna) i testowy (normalna i anomalie) do Edge Impulse. | [T02](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/4) | zamknięte |
-| [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) Model TinyML w Edge Impulse | Model detekcji anomalii prądowych, kwantyzacja int8, metryki. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) | do zrobienia |
+| [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) Model TinyML w Edge Impulse | Model detekcji anomalii prądowych, kwantyzacja int8, metryki. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) | zamknięte |
 | [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) ESP32 w QEMU | Firmware z modelem na emulowanym ESP32 z lokalnym alarmem bez chmury. | [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) | do zrobienia |
 | [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) Sprawozdanie Etapu 5 | Sprawozdanie cząstkowe Etapu 5 dla prowadzącego. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21), [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
 
