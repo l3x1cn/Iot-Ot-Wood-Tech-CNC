@@ -175,7 +175,7 @@ make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), d
 W `v1` z biura (Z6) atak nie przechodzi dzięki segmentacji. Z przejętego urządzenia w strefie komórki
 (`atakujacy-z1` w Z1) też nie przechodzi: C01 idzie po HTTPS, a obrabiarka odrzuca program bez poprawnego
 podpisu wydania (KO11). Ryzyko szczątkowe to powtórzenie podpisanego programu i brak filtrowania ruchu
-wewnątrz strefy (KP06).
+wewnątrz strefy; tego lab świadomie nie wdraża, w produkcji zaleca się izolację portów (KP06).
 
 ## Logi incydentu T17
 

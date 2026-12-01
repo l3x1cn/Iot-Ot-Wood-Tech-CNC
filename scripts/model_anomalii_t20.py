@@ -46,7 +46,7 @@ ITERACJE = 50
 WALIDACJA_OD = 25  # próbki treningowe NN >= 25 ustalają próg, nie uczą skupisk
 MARGINES = 0.1  # zapas progu ponad najwyższy wynik okna walidacyjnego
 OKIEN_DO_ALARMU = 2
-SKALA_Q = 1 / 16  # int8: krok 1/16 odchylenia standardowego, zakres ±7,9 σ (poza nim nasycenie)
+SKALA_Q = 1 / 16  # int8: krok 1/16 odchylenia standardowego, zakres ±7,9 odchylenia (poza nim nasycenie)
 DT_MS = round(dp.DT * 1000)
 
 
@@ -69,7 +69,7 @@ def cechy(okno: list[float]) -> list[float]:
 
 
 def _d2(a: list[float], b: list[float]) -> float:
-    return sum((x - y) ** 2 for x, y in zip(a, b))
+    return sum((x - y) ** 2 for x, y in zip(a, b, strict=True))
 
 
 def _najblizsze(x: list[float], srodki: list[list[float]]) -> int:
@@ -83,7 +83,7 @@ def kmeans(punkty: list[list[float]], k: int, ziarno: int) -> list[list[float]]:
     while len(srodki) < k:
         odl = [min(_d2(p, s) for s in srodki) for p in punkty]
         cel, suma = los.random() * sum(odl), 0.0
-        for p, d in zip(punkty, odl):
+        for p, d in zip(punkty, odl, strict=True):
             suma += d
             if suma >= cel:
                 srodki.append(p)
@@ -92,7 +92,7 @@ def kmeans(punkty: list[list[float]], k: int, ziarno: int) -> list[list[float]]:
         grupy: list[list[list[float]]] = [[] for _ in srodki]
         for p in punkty:
             grupy[_najblizsze(p, srodki)].append(p)
-        nowe = [[sum(c) / len(g) for c in zip(*g)] if g else s for s, g in zip(srodki, grupy)]
+        nowe = [[sum(c) / len(g) for c in zip(*g, strict=True)] if g else s for s, g in zip(srodki, grupy, strict=True)]
         if nowe == srodki:
             break
         srodki = nowe
@@ -108,12 +108,12 @@ class Model:
     prog: float
 
     def standaryzuj(self, f: list[float]) -> list[float]:
-        return [(v - m) / s for v, m, s in zip(f, self.srednie, self.odchylenia)]
+        return [(v - m) / s for v, m, s in zip(f, self.srednie, self.odchylenia, strict=True)]
 
     def wynik(self, f: list[float]) -> float:
         """Wynik anomalii jak w Edge Impulse K-means: odległość do najbliższego skupiska minus jego promień."""
         x = self.standaryzuj(f)
-        return min(math.sqrt(_d2(x, s)) - r for s, r in zip(self.srodki, self.promienie))
+        return min(math.sqrt(_d2(x, s)) - r for s, r in zip(self.srodki, self.promienie, strict=True))
 
     def anomalia(self, f: list[float]) -> bool:
         return self.wynik(f) > self.prog
@@ -132,7 +132,10 @@ class Model:
 
     def anomalia_q(self, f: list[float]) -> bool:
         x = [self.q8(v) for v in self.standaryzuj(f)]
-        return all(sum((a - b) ** 2 for a, b in zip(x, s)) > p for s, p in zip(self.srodki_q(), self.progi_q()))
+        return all(
+            sum((a - b) ** 2 for a, b in zip(x, s, strict=True)) > p
+            for s, p in zip(self.srodki_q(), self.progi_q(), strict=True)
+        )
 
 
 def pliki_treningowe() -> tuple[list[Path], list[Path]]:
@@ -147,8 +150,9 @@ def pliki_treningowe() -> tuple[list[Path], list[Path]]:
 def ucz() -> Model:
     uczenie, walidacja = pliki_treningowe()
     surowe = [cechy(o) for p in uczenie for o in okna(wczytaj(p))]
-    srednie = [sum(c) / len(c) for c in zip(*surowe)]
-    odchylenia = [math.sqrt(sum((v - m) ** 2 for v in c) / len(c)) for c, m in zip(zip(*surowe), srednie)]
+    kolumny = list(zip(*surowe, strict=True))
+    srednie = [sum(c) / len(c) for c in kolumny]
+    odchylenia = [math.sqrt(sum((v - m) ** 2 for v in c) / len(c)) for c, m in zip(kolumny, srednie, strict=True)]
     model = Model(srednie, odchylenia, [], [], 0.0)
     punkty = [model.standaryzuj(f) for f in surowe]
     model.srodki = kmeans(punkty, SKUPISKA, ZIARNO_KMEANS)
@@ -179,7 +183,7 @@ def poczatek_anomalii(wiersz: dict) -> int | None:
     ziarno = int(wiersz["ziarno"])
     zmieniony = dp.przebieg(wariant.tekst(), ziarno)
     legalny = dp.przebieg((dp.PROJEKTY / wariant.program).read_text(encoding="utf-8"), ziarno)
-    for z, legal in zip(zmieniony, legalny):
+    for z, legal in zip(zmieniony, legalny, strict=False):  # anomalia może zmienić długość programu
         if z["prad_A"] != legal["prad_A"]:
             return z["timestamp"]
     raise ValueError(f"{wiersz['plik']}: przebieg nie różni się od legalnego")

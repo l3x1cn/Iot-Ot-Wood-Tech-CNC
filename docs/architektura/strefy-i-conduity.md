@@ -182,7 +182,7 @@ Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierune
 
 Ryzyka, które zostają:
 
-- Wewnątrz strefy ruch nie jest filtrowany: przejęta obrabiarka widzi drugą (ZG25, KP06/T36). Podmianę programu w locie zatrzymują podpis wydania i HTTPS (KO11).
+- Wewnątrz strefy ruch nie jest filtrowany: przejęta obrabiarka widzi drugą (ZG25). Zespół zdecydował, że lab tego nie wdraża; w produkcji zaleca się izolację portów (KP06). Podmianę programu w locie zatrzymują podpis wydania i HTTPS (KO11).
 - Z IDMZ nie otwiera się żadne połączenie do OT (KO12): po przejęciu bramki albo brokera A18 atakujący nie ma kanału do stref OT, a A18 przyjmuje tylko dane wypychane przez A14. Mosquitto nie sprawdza ACL dla wiadomości przychodzących mostem, więc przejęty A18 mógłby wepchnąć komendę w sesję otwartą przez A14; most odsuwa wszystko, co przychodzi z A18, pod prefiks `kwarantanna/` (`topic # in 0 kwarantanna/ ""` w `lab/v1/gen-secrets.sh`), poza subskrypcje komend. Mechanizm wynika ze źródeł mosquitto 2.0.22 (most pomija ACL, a tematy przychodzące są mapowane pod `kwarantanna/`) i sprawdza go w CI `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz`.
 
 ## Co z tego wynika dla kolejnych zadań

@@ -292,7 +292,8 @@ services:
   # Przejęte urządzenie wewnątrz strefy komórki CNC (Z1) — na przykład druga, zainfekowana obrabiarka.
   # Reprezentuje atakującego, który już przebił segmentację i działa w tej samej sieci L2 co cnc-1/cnc-2.
   # Pokazuje, że po KO11 podmiana G-code w locie z wnętrza strefy nie przechodzi (HTTPS i podpis wydania,
-  # pozycja C eksperymentu T16), ale ruch wewnątrz Z1 nadal nie jest filtrowany (ZG25, KP06). Tylko profil `atak`.
+  # pozycja C eksperymentu T16), ale ruch wewnątrz Z1 nadal nie jest filtrowany (ZG25; w produkcji zaleca się
+  # izolację portów, KP06, w labie świadomie niewdrożoną). Tylko profil `atak`.
   atakujacy-z1:
     image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]

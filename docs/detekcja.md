@@ -128,7 +128,7 @@ Model w repozytorium nie zależy od konta w chmurze: można go odtworzyć i spra
   będzie fałszywym alarmem.
 - Model wykrywa skutek podmiany (inne obciążenie wrzeciona), nie samą podmianę. Podmiana, która nie
   zmienia prądu (np. inne współrzędne X/Y przy tym samym posuwie i głębokości), przejdzie niezauważona.
-  Tę lukę zamyka integralność programu (KP01).
+  Tę lukę zamyka integralność programu (KO11).
 - Opóźnienie ok. 1–3 s oznacza, że pierwsze sekundy złej obróbki już się wydarzą. Alarm lokalny ma
   zatrzymać maszynę, zanim program dojdzie do końca, nie zapobiec pierwszemu przejściu.
 

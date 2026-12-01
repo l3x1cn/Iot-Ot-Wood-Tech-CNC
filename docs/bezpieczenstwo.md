@@ -23,7 +23,7 @@ S: podszywanie się (Spoofing), T: modyfikacja (Tampering), R: wyparcie się (Re
 | średnie | skutek krytyczny albo wysoki, ale atak wymaga wcześniejszego przejęcia urządzenia w strefie OT; albo skutek średni osiągalny z zewnątrz |
 | niskie | atakujący nie ma drogi do celu albo skutek jest niski |
 
-„—” w kolumnie „Ryzyko v0” oznacza aktywo, którego w `v0` nie było. Zagrożenie z ryzykiem w `v1` innym niż niskie ma w kolumnie „Dalej” zadanie albo kontrolę planowaną, która się nim zajmie.
+„—” w kolumnie „Ryzyko v0” oznacza aktywo, którego w `v0` nie było. Zagrożenie z ryzykiem w `v1` innym niż niskie ma w kolumnie „Dalej” zadanie, kontrolę planowaną, która się nim zajmie, albo rekomendację produkcyjną (KP06), której w labie świadomie nie wdrażamy.
 
 ## Techniki ATT&CK for ICS
 
@@ -83,7 +83,7 @@ Każda kontrola jest w repozytorium i ma test na działającym labie `v1` albo d
 
 ## Kontrole planowane
 
-Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po `v1` mają ryzyko średnie albo wysokie.
+Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po `v1` mają ryzyko średnie albo wysokie. Kontrola z zadaniem w kolumnie „Zadanie” zostanie wdrożona w labie; KP06 jest tylko rekomendacją produkcyjną.
 
 | ID | Kontrola | Zadanie |
 |---|---|---|
@@ -91,7 +91,7 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | KP03 | zbieranie logów incydentu z obrabiarek, PLC, brokera i zapór oraz ich podgląd | T17, T27 |
 | KP04 | lokalna detekcja anomalii prądu wrzeciona na ESP32 z alarmem bez chmury | T19, T20, T21 |
 | KP05 | sprawdzenie, czy fałszywa komenda wyłączenia odpylania przechodzi w `v1` | T26 |
-| KP06 | filtrowanie ruchu wewnątrz strefy Z1 (osobne sieci albo reguły dla każdej obrabiarki), żeby przejęta obrabiarka nie docierała do usług drugiej | T36 |
+| KP06 | filtrowanie ruchu wewnątrz strefy Z1 (izolacja portów: protected ports albo private VLAN, albo osobne sieci i reguły dla każdej obrabiarki), żeby przejęta obrabiarka nie docierała do usług drugiej | tylko jako rekomendacja produkcyjna (decyzja zespołu w T36, nie wdrażamy w labie) |
 
 ## Macierz zagrożeń
 
@@ -121,7 +121,7 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG22 | A01, A02 | S | dowolny host podszywa się pod stację CAD i wgrywa program; w `v1` przechodzi tylko legalny, podpisany program (ryzyko szczątkowe: powtórzenie) | T0843, T0831 | wysokie | KO02, KO11 | niskie | — |
 | ZG23 | A01, A02 | R | brak śladu, kto wgrał program i kto wydał komendę | — | średnie | KO10 | średnie | T17, KP03 |
 | ZG24 | A01, A02 | D | zalanie API obrabiarki albo seria komend STOP | T0814, T0855, T0813 | wysokie | KO01, KO02, KO07 | niskie | — |
-| ZG25 | A01, A02 | E | przejęta obrabiarka atakuje drugą w tej samej strefie, ruch wewnątrz Z1 nie jest filtrowany; wgranie programu blokuje KO11 | T0866, T0843 | wysokie | KO01, KO11 | średnie | KP06 |
+| ZG25 | A01, A02 | E | przejęta obrabiarka atakuje drugą w tej samej strefie, ruch wewnątrz Z1 nie jest filtrowany; wgranie programu blokuje KO11 | T0866, T0843 | wysokie | KO01, KO11 | średnie | KP06 (rekomendacja produkcyjna) |
 | ZG26 | A03 | S | dowolny klient Modbus udaje panel HMI | T0848, T0855 | wysokie | KO03 | średnie | T26, KP05 |
 | ZG27 | A03 | R | zapis cewki PLC nie zostawia śladu, kto go wykonał | — | średnie | KO10 | średnie | T17, KP03 |
 | ZG28 | A08 | E | płaska sieć: każde urządzenie dociera do każdego, skan i ruch boczny z biura | T0846, T0886 | wysokie | KO01 | niskie | — |
@@ -168,8 +168,8 @@ Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–K
 1. **Powtórzenie legalnego programu (ZG22).** Podpis wiąże nazwę i treść programu, ale nie maszynę ani czas: urządzenie przejęte w Z1 może ponownie wysłać legalny, podpisany program. Skutek to wadliwy, ale niegroźny wyrób. Podmianę w locie z wnętrza Z1 zatrzymuje KO11, co pokazuje pozycja C eksperymentu [T16](eksperymenty/t16-podmiana-gcode.md).
 2. **Ruch wewnątrz strefy nie jest filtrowany (ZG25).** Zapory dzielą strefy, ale nie urządzenia w jednej strefie.
    - *Ryzyko rezydualne v1:* brak filtracji wewnątrz Z1. Obrabiarki są we wspólnej sieci L2, a ruch między nimi nie przechodzi przez fw-ot, więc z przejętego urządzenia w Z1 działa zatrucie ARP ([T16](eksperymenty/t16-podmiana-gcode.md), pozycja C); podmianę treści programu zatrzymuje KO11.
-   - *Rekomendacja produkcyjna:* izolacja portów (protected ports albo private VLAN) na switchu komórki; mikrosegmentację opisuje KP06.
-   - *W labie świadomie niewdrożone* (zakres dydaktyczny, decyzja zespołu w T36).
+   - *Rekomendacja produkcyjna:* izolacja portów (protected ports albo private VLAN) na switchu komórki; to treść kontroli KP06.
+   - *W labie świadomie niewdrożone* (zakres dydaktyczny, decyzja zespołu w T36, PR #70): KP06 zostaje rekomendacją, nie zadaniem labu.
 3. **Modbus nie ma uwierzytelnienia (ZG16, ZG26, ZG38).** PLC chroni tylko kanał C05 z jednym klientem. Panel HMI jest poza symulacją, a drugi scenariusz ataku na odpylanie (T26) sprawdzi, czy z innej strefy da się do PLC dotrzeć.
 4. **Hasła zamiast certyfikatów klientów (ZG33).** Skradzione hasło urządzenia działa z każdego hosta w strefie, z której jest kanał do brokera. Zamyka to mTLS (T25).
 5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory liczą odrzucone pakiety, a brokery logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera [T17](eksperymenty/t17-logi-incydentu.md): ślady podmiany G-code z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy Z1 w jednej osi czasu; podgląd na bieżąco da T27.

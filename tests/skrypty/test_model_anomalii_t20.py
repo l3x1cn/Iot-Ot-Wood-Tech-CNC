@@ -137,7 +137,7 @@ def test_naglowek_c_daje_te_same_decyzje(model, tmp_path):
     wynik = subprocess.run([str(tmp_path / "t")], input=wejscie, capture_output=True, text=True, check=True)
     z_c = [w == "1" for w in wynik.stdout.split()]
     assert len(z_c) == len(cechy)
-    rozne = sum(a != model.anomalia_q(f) for a, f in zip(z_c, cechy))
+    rozne = sum(a != model.anomalia_q(f) for a, f in zip(z_c, cechy, strict=True))
     assert rozne / len(cechy) <= 0.005, f"{rozne} z {len(cechy)} okien"
     assert any(z_c) and not all(z_c)
 

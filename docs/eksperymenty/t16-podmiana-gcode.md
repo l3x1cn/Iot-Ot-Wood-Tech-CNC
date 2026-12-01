@@ -59,15 +59,16 @@ Segmentacja chroni przed atakiem z biura, ale nie dzieli urządzeń w jednej str
 przebił się do strefy komórki (Z1) — na przykład przez zainfekowaną drugą obrabiarkę — zatruwa ARP między
 zaporą `fw-ot` a `cnc-1`, ale w Z1 widać tylko rekordy TLS na 8443, więc nie ma czego podmienić. Program
 bez poprawnego podpisu wydania obrabiarka odrzuca (zdarzenie `program_odrzucony`). Ryzyko szczątkowe
-to powtórzenie legalnego, podpisanego programu (ZG22) i brak filtrowania ruchu wewnątrz strefy (ZG25, KP06).
+to powtórzenie legalnego, podpisanego programu (ZG22) i brak filtrowania ruchu wewnątrz strefy (ZG25). Tego
+lab świadomie nie wdraża; w produkcji zaleca się izolację portów (KP06, decyzja zespołu w T36).
 
 ## Wnioski
 
 - Podmiana G-code w locie działa wszędzie tam, gdzie atakujący widzi kanał C01 jawnym tekstem i obrabiarka
   ufa każdemu programowi (`v0`). Segmentacja `v1` zawęża atak do stref OT, ale nie usuwa przyczyny.
 - Przyczynę usuwa **KO11**: C01 idzie po HTTPS, a obrabiarka przyjmuje tylko program z poprawnym podpisem
-  wydania. Ryzyko szczątkowe to powtórzenie podpisanego programu (ZG22) i brak filtrowania w strefie
-  (KP06).
+  wydania. Ryzyko szczątkowe to powtórzenie podpisanego programu (ZG22) i brak filtrowania w strefie; to
+  drugie zostaje rekomendacją produkcyjną (KP06), nie zadaniem labu.
 - Rozjazd SHA-256 między `program_wyslany` a `program_wczytany` (oraz skok prądu wrzeciona) to gotowe,
   obserwowalne ślady incydentu — baza pod **T17** (logi incydentu) i Etap 5 (detekcja anomalii prądu).
 
