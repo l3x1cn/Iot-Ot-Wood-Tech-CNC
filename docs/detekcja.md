@@ -77,7 +77,7 @@ nie jest żaden znany stan pracy.
 
 ## Kwantyzacja int8
 
-Na ESP32 (T21) model liczy w liczbach całkowitych:
+Na ESP32 ([T21](eksperymenty/t21-esp32-qemu.md), firmware w QEMU) model liczy w liczbach całkowitych:
 
 - cechy po standaryzacji i środki skupisk są zapisane jako `int8` ze stałym krokiem 1/16 odchylenia
   standardowego (zakres ±7,9 σ, wartości spoza zakresu się nasycają, co anomalii nie ukrywa, bo nasycona

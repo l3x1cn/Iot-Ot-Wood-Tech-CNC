@@ -1,0 +1,7 @@
+# T21: ustawienia firmware detektora (reszta z domyślnych ESP-IDF).
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+# Pętla odtwarzania nie oddaje procesora przez kilka sekund: watchdog zadań nie ma tu czego pilnować.
+CONFIG_ESP_TASK_WDT_INIT=n
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

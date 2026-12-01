@@ -32,7 +32,7 @@ CZAS ?= 60
 .PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20
+        v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -59,6 +59,7 @@ help:
 	@echo "make t17-os-czasu  T17: os czasu od nowa z plikow t17-* w evidence/etap-4/ (bez labu)"
 	@echo "make t19           T19: zbiory pradu wrzeciona do Edge Impulse w edge-ai/dane/ (bez labu, kilka sekund)"
 	@echo "make t20           T20: model anomalii pradu, int8, metryki i naglowek C w edge-ai/model/ (bez labu, kilka sekund)"
+	@echo "make t21           T21: firmware ESP32 z modelem T20 w QEMU bez sieci, log UART i opoznienia w evidence/etap-5/ (obraz ESP-IDF ok. 4 GB, potem ok. 1 min)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -354,3 +355,9 @@ t19:
 # T20: model detekcji anomalii z edge-ai/dane (K-means na cechach okien, jak impuls Edge Impulse), int8, metryki.
 t20:
 	uv run --locked python scripts/model_anomalii_t20.py
+
+# T21: firmware edge-ai/firmware (ESP-IDF w przypiętym obrazie espressif/idf) na emulowanym ESP32 w QEMU, bez sieci.
+# Odtwarza próbki testowe T19, alarm lokalny w logu UART. Wynik: $(T21_WYJSCIE)/t21-uart.log i t21-wyniki.csv.
+T21_WYJSCIE ?= evidence/etap-5
+t21:
+	WT_WYJSCIE=$(abspath $(T21_WYJSCIE)) bash scripts/esp32_t21.sh

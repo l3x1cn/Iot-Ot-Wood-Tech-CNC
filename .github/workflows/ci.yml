@@ -34,6 +34,7 @@ jobs:
       pull-requests: read
     outputs:
       lab: ${{ steps.filtr.outputs.lab || 'true' }}
+      esp32: ${{ steps.filtr.outputs.esp32 || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +55,12 @@ jobs:
               - 'uv.lock'
               - 'mise.toml'
               - '.trivyignore.yaml'
+              - '.github/workflows/**'
+            esp32:
+              - 'edge-ai/**'
+              - 'scripts/esp32_t21.*'
+              - 'evidence/etap-5/**'
+              - 'Makefile'
               - '.github/workflows/**'
 
   lint:
@@ -229,11 +236,33 @@ jobs:
       - if: ${{ always() }}
         run: make v1-down
 
+  # T21: firmware detektora anomalii (edge-ai/firmware) zbudowany w przypiętym obrazie ESP-IDF i uruchomiony na
+  # emulowanym ESP32 w QEMU bez sieci. Wynik każdej próbki musi być taki sam jak w dowodach (evidence/etap-5/).
+  # Pomijany w PR bez zmian w edge-ai, skrypcie T21 i dowodach Etapu 5 (job zmiany).
+  esp32:
+    needs: zmiany
+    if: needs.zmiany.outputs.esp32 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make t21 T21_WYJSCIE=reports/etap-5
+      - name: Wyniki zgodne z dowodami w repozytorium
+        run: diff -u evidence/etap-5/t21-wyniki.csv reports/etap-5/t21-wyniki.csv
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esp32-qemu
+          path: reports/
+          overwrite: true
+
   # Jedyny check wymagany w rulesecie: błąd albo anulowanie dowolnego joba = czerwony; pominięte joby
   # (PR tylko z dokumentacją) nie są błędem.
   ci-ok:
     if: ${{ always() }}
-    needs: [zmiany, lint, unit, secrets, config, obrazy, e2e-v0, e2e-v1]
+    needs: [zmiany, lint, unit, secrets, config, obrazy, e2e-v0, e2e-v1, esp32]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
