@@ -81,8 +81,8 @@ W `v0` cały zakład to jedna strefa bez kontroli, więc osiągnięty poziom (SL
 |---|---|---|---|
 | FR1 | 0: broker anonimowy, Modbus i HTTP bez uwierzytelnienia | certyfikaty i TLS (T10), konta urządzeń (T11), mTLS (T25) | Modbus z natury nie uwierzytelnia; PLC chroni tylko conduit K3 z jednym klientem (środek kompensacyjny) |
 | FR2 | 0: każdy publikuje komendy i zapisuje cewki | ACL brokera (T11), komendy tylko z panelu (N01), kanał C05 jako jedyny dostęp do PLC | panel HMI jest poza symulacją, więc FR2 strefy Z3 opisujemy, ale nie testujemy |
-| FR3 | 0: brak kontroli integralności | TLS na MQTT (T10) | G-code idzie jawnym HTTP (C01); sprawdzanie integralności programu przez obrabiarkę rozważy T15 i T16 |
-| FR4 | 0: wszystko jawnym tekstem | TLS na MQTT (T10), serwer projektów dostępny tylko w Z4 (T09) | G-code w C01 jawny wewnątrz OT |
+| FR3 | 0: brak kontroli integralności | TLS na MQTT (T10), podpis wydania G-code i HTTPS na F04 i C01 (T30) | powtórzenie legalnego, podpisanego programu z wnętrza strefy (brak powiązania z maszyną) |
+| FR4 | 0: wszystko jawnym tekstem | TLS na MQTT (T10), HTTPS na F04 i C01 (T30), serwer projektów dostępny tylko w Z4 (T09) | projekty i G-code bez szyfrowania w spoczynku na A04 i A05 |
 | FR5 | 0: jedna płaska sieć | strefy i zapory z polityką drop (T09), bramka w IDMZ (T12) | ruch wewnątrz strefy nie jest filtrowany |
 | FR6 | 0: brak logów bezpieczeństwa | logi odrzuconych pakietów na zaporach (T09), logi incydentu (T17), dashboard (T27) | brak stałego monitoringu i reagowania w labie |
 | FR7 | 1: limity pamięci i restart kontenerów | lokalny broker i alarm na ESP32 działają bez chmury (T10, T21) | odporność na DoS z wnętrza strefy nie jest celem labu |
@@ -90,5 +90,5 @@ W `v0` cały zakład to jedna strefa bez kontroli, więc osiągnięty poziom (SL
 ## Co z tego wynika
 
 - Każda strefa systemu sterowania ma co najmniej jeden FR na poziomie 3, ale żadna nie ma 3 we wszystkich. To uzasadnia podejście punktowe: TLS i ACL wszędzie (poziom 2), a dodatkowe środki tylko dla integralności G-code, kontroli komend i odpylania.
-- Najsłabsze miejsca względem SL-T to integralność G-code (FR3 w Z1 i Z4) i uwierzytelnianie Modbus (FR1 w Z2). Pierwsze rozwija Etap 4 (Tampering), drugie zamykamy conduitem, bo protokołu nie zmienimy.
+- Najsłabsze miejsce względem SL-T to uwierzytelnianie Modbus (FR1 w Z2): zamykamy je conduitem, bo protokołu nie zmienimy. Integralność G-code (FR3 w Z1 i Z4) zamyka podpis wydania (T30).
 - Biuro ma SL-T 1 świadomie: bezpieczeństwo produkcji nie może zależeć od tego, czy pracownik kliknie w link.

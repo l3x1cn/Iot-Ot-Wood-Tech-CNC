@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # T17: logi incydentu — obserwowalne ślady podmiany G-code w locie (incydent z T16) jako baza pod AI (Etap 5).
 #
-# Odtwarza incydent w labie v1 z pozycji C eksperymentu T16: przejęte urządzenie w strefie komórki Z1
-# (`atakujacy-z1`) podmienia posuw w kanale C01 (zapora fw-ot -> cnc-1, jawny HTTP 8080). To jedyna pozycja,
-# w której atak nadal się udaje w sieci zabezpieczonej, więc to ją musi wykryć detektor z Etapu 5.
+# Uruchamia w labie v1 pozycję C eksperymentu T16: przejęte urządzenie w strefie komórki Z1
+# (`atakujacy-z1`) próbuje podmienić posuw w kanale C01 (zapora fw-ot -> cnc-1, HTTPS 8443). Po KO11 (T30)
+# ta pozycja jest nieudana: obrabiarka odrzuca program bez poprawnego podpisu wydania (`program_odrzucony`).
+# Incydent z udaną podmianą (stan sprzed korekty) odtwarza commit 2539592: git switch --detach 2539592 && make t17.
+# Filtry tshark (HTTP) opisują jeszcze ruch jawny; pełne dostosowanie do stanu po korekcie to T34.
 # Przebieg (ok. 5 min): okres normalnej pracy -> atak (90 s) -> powrót do normy po wygaśnięciu ataku.
 #
 # Zbiera ślady ze wszystkich źródeł, każde z czasem UTC:
 #   - obrabiarka cnc-1 i stacja CAD: logi JSON (program_wyslany / program_wczytany / przeciazenie_wrzeciona),
-#   - broker A14: własny log oraz telemetria wszystkich obrabiarek (subskrypcja kontem `bramka`, tylko odczyt),
+#   - broker A14: własny log; telemetria wszystkich obrabiarek z brokera A18 w IDMZ (wypycha ją most A14;
+#     subskrypcja kontem `bramka`, tylko odczyt),
 #   - zapora fw-ot: liczniki reguł forward i tablica sąsiadów (ARP) przed, w trakcie i po ataku,
 #   - cnc-1: tablica ARP w tych samych chwilach,
 #   - sieć: nagranie strefy Z1 i wyciągi tshark (odpowiedzi ARP, żądania POST /program),
@@ -57,7 +60,7 @@ skroty_cnc1() {
     cut -d'"' -f4
 }
 
-make v1-certs v1-passwd obrazy
+make v1-certs v1-passwd v1-podpisy obrazy
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120
 echo "[T17] czekam na pierwszy legalny program na cnc-1 (przez zaporę OT)"
 for _ in $(seq 1 50); do
@@ -69,10 +72,11 @@ done
 docker run -d --rm --no-healthcheck --name wt-t17-z1 --net host --cap-add NET_RAW --cap-add NET_ADMIN -v "$PWD/$OUT:/cap" \
   --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" tcpdump -i wt1-z1 -nn -U -w /cap/t17-z1-komorka.pcap >/dev/null
 
-# Telemetria z brokera A14: subskrypcja kontem `bramka` (w ACL tylko odczyt telemetrii), znacznik czasu brokera.
+# Telemetria z brokera A18 (wypychana tam mostem z A14): subskrypcja kontem `bramka` (w ACL tylko odczyt
+# telemetrii), znacznik czasu (%I) to chwila odbioru na A18.
 # Hasło czytamy z lab/v1/secrets (poza repo); do dowodów trafia tylko treść wiadomości.
 HASLO=$(grep '^MQTT_PASSWORD=' lab/v1/secrets/bramka.env | cut -d= -f2)
-"${COMPOSE[@]}" exec -T broker-lokalny timeout "$CZAS" mosquitto_sub -h 10.10.30.14 -p 8883 \
+"${COMPOSE[@]}" exec -T broker-idmz timeout "$CZAS" mosquitto_sub -h 10.10.35.14 -p 8883 \
   --cafile /mosquitto/certs/ca.crt -u bramka -P "$HASLO" -t 'wood-tech/hala1/+/telemetria' \
   -F '%I\t%t\t%p' >"$OUT/t17-telemetria.tsv" 2>/dev/null </dev/null &
 TELEMETRIA=$!
@@ -90,7 +94,7 @@ echo "[T17] atak z wnętrza Z1 (atakujacy-z1 10.10.11.66, MAC $MAC): fw-ot 10.10
   echo "$(teraz) [atak] start: podmien_gcode.py --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 F3000 -> F9000"
 } >"$OUT/t17-konsola-atakujacego.txt"
 "${COMPOSE[@]}" exec -T atakujacy-z1 sh -c \
-  "python3 -u /usr/local/bin/podmien_gcode.py --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 \
+  "python3 -u /usr/local/bin/podmien_gcode.py --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 --port 8443 \
    --szukaj F3000 --wstaw F9000 --czas $ATAK 2>&1 | while IFS= read -r l; do echo \"\$(date -u +%Y-%m-%dT%H:%M:%S+0000) \$l\"; done" \
   >>"$OUT/t17-konsola-atakujacego.txt" </dev/null &
 NARZEDZIE=$!

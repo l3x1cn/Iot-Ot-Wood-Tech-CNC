@@ -16,14 +16,17 @@ wiadomość dociera kontem z prawem odczytu.
 Uruchomienie: make v1-up-atak, potem make test-v1.
 """
 
+import contextlib
+import re
 import subprocess
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 
-from pomocnicze.lab import Lab, czekaj_az, polacz_mqtt
+from pomocnicze.lab import KORZEN, Lab, czekaj_az, polacz_mqtt
 
 pytestmark = pytest.mark.acl
 
@@ -161,3 +164,157 @@ def test_odczyt_tylko_wlasnych_tematow(v1: Lab, konto_mqtt: Callable[[str], tupl
     assert wyjscia[2].strip(), "bramka nie odebrała telemetrii cnc-2 z A18 (kontrola pozytywna)"
     assert wyjscia[0].strip() == "", f"cnc-1 odczytał telemetrię cnc-2 na A14 — ACL odczytu nie działa: {wyjscia[0]!r}"
     assert wyjscia[1].strip() == "", f"most-a14 odczytał telemetrię z A18 — ACL odczytu nie działa: {wyjscia[1]!r}"
+
+
+def obraz_mosquitto() -> str:
+    """Przypięty obraz mosquitto labu (ten sam co w lab/v1/gen-secrets.sh i compose)."""
+    tresc = (KORZEN / "lab/v1/gen-secrets.sh").read_text(encoding="utf-8")
+    dopasowanie = re.search(r'^OBRAZ="([^"]+)"', tresc, re.MULTILINE)
+    assert dopasowanie, "lab/v1/gen-secrets.sh nie ma przypiętego obrazu OBRAZ"
+
+    return dopasowanie.group(1)
+
+
+def docker(*argumenty: str, timeout: int = 60, sprawdz: bool = True) -> subprocess.CompletedProcess[str]:
+    """Polecenie `docker` na hoście (poza compose labu)."""
+    return subprocess.run(
+        ["docker", *argumenty],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=sprawdz,
+        stdin=subprocess.DEVNULL,
+    )
+
+
+def logi_kontenera(kontener: str) -> str:
+    """Logi kontenera (mosquitto pisze na stderr, więc łączymy oba strumienie)."""
+    wynik = docker("logs", kontener)
+
+    return wynik.stdout + wynik.stderr
+
+
+@contextlib.contextmanager
+def tymczasowy_most(konfiguracja_mostu: list[str], katalog: Path) -> Iterator[tuple[str, str]]:
+    """Jednorazowa sieć z dwoma brokerami: zdalnym (jak A18, anonimowym) i lokalnym (jak A14) z mostem.
+
+    Lokalny broker ma most `connection test` do zdalnego z dokładnie podanymi wierszami `topic …`; bez TLS
+    i bez kont, bo sprawdzamy kierunek i prefiks tematów, a nie uwierzytelnianie. Zwraca nazwy kontenerów
+    (zdalny, lokalny). Kontenery i sieć znikają także po błędzie testu.
+    """
+    sufiks = uuid.uuid4().hex[:8]
+    siec, zdalny, lokalny = f"wt-kwar-{sufiks}", f"wt-kwar-{sufiks}-zdalny", f"wt-kwar-{sufiks}-lokalny"
+    konf_zdalny = katalog / "zdalny.conf"
+    konf_zdalny.write_text("listener 1883\nallow_anonymous true\n", encoding="utf-8")
+    konf_lokalny = katalog / "lokalny.conf"
+    konf_lokalny.write_text(
+        "\n".join(
+            [
+                "listener 1883",
+                "allow_anonymous true",
+                "connection test",
+                f"address {zdalny}:1883",
+                "cleansession true",
+                "try_private false",
+                *konfiguracja_mostu,
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    for plik in (konf_zdalny, konf_lokalny):
+        plik.chmod(0o644)
+    obraz = obraz_mosquitto()
+    try:
+        docker("network", "create", siec)
+        docker(
+            "run",
+            "-d",
+            "--name",
+            zdalny,
+            "--network",
+            siec,
+            "-v",
+            f"{konf_zdalny}:/mosquitto/config/mosquitto.conf:ro",
+            obraz,
+        )
+        docker(
+            "run",
+            "-d",
+            "--name",
+            lokalny,
+            "--network",
+            siec,
+            "-v",
+            f"{konf_lokalny}:/mosquitto/config/mosquitto.conf:ro",
+            obraz,
+        )
+        yield zdalny, lokalny
+    finally:
+        docker("rm", "-f", zdalny, lokalny, sprawdz=False)
+        docker("network", "rm", siec, sprawdz=False)
+
+
+def test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz(v1: Lab, tmp_path: Path) -> None:
+    """Most pomija ACL, więc wiadomość z A18 nie może trafić do tematu komend na A14, tylko pod `kwarantanna/`.
+
+    Jednorazowy odpowiednik A18 (anonimowy broker) publikuje komendę START w temacie komend cnc-1, a lokalny
+    broker z mostem o tych samych wierszach `topic …` co lab/v1/secrets/most-a14.conf nie dostarcza jej
+    subskrybentowi tematu komend (kod 27, `Timed out`), za to dostarcza ją pod `kwarantanna/` (kontrola
+    pozytywna: wiadomość z mostu w ogóle dociera, więc brak komendy nie bierze się z martwego mostu).
+    """
+    konfiguracja = (KORZEN / "lab/v1/secrets/most-a14.conf").read_text(encoding="utf-8")
+    wiersze = [wiersz for wiersz in konfiguracja.splitlines() if wiersz.startswith("topic ")]
+    assert any(wiersz.startswith("topic # in ") and "kwarantanna/" in wiersz for wiersz in wiersze), (
+        f"most-a14.conf nie ma wiersza kwarantanny: {wiersze!r}"
+    )
+    temat = "wood-tech/hala1/cnc-1/komenda"
+    tresc = f"START-{uuid.uuid4()}"
+    okno = 8
+
+    def subskrypcja(lokalny: str, filtr: str) -> subprocess.Popen[str]:
+        return subprocess.Popen(
+            [
+                "docker",
+                "exec",
+                lokalny,
+                "mosquitto_sub",
+                "-h",
+                "127.0.0.1",
+                "-p",
+                "1883",
+                "-t",
+                filtr,
+                "-v",
+                "-W",
+                str(okno),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+    with tymczasowy_most(wiersze, tmp_path) as (zdalny, lokalny):
+        czekaj_az(
+            lambda: "New client connected" in logi_kontenera(zdalny),
+            limit=60,
+            okres=1,
+            opis="most lokalnego brokera nie połączył się ze zdalnym",
+        )
+        komendy = subskrypcja(lokalny, temat)
+        kwarantanna = subskrypcja(lokalny, "kwarantanna/#")
+        time.sleep(2)
+        for _ in range(3):
+            docker(
+                "exec", zdalny, "mosquitto_pub", "-h", "127.0.0.1", "-p", "1883", "-q", "1", "-t", temat, "-m", tresc
+            )
+            time.sleep(1)
+        wyjscie_komend = zbierz(komendy, okno=okno)
+        wyjscie_kwarantanny = zbierz(kwarantanna, okno=okno)
+
+    assert tresc in wyjscie_kwarantanny, (
+        f"wiadomość z mostu nie dotarła pod kwarantanna/ (kontrola pozytywna): {wyjscie_kwarantanny!r}"
+    )
+    assert f"kwarantanna/{temat} {tresc}" in wyjscie_kwarantanny
+    assert tresc not in wyjscie_komend, f"komenda z mostu dotarła do tematu komend: {wyjscie_komend!r}"

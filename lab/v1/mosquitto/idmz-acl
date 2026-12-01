@@ -1,0 +1,12 @@
+# ACL brokera A18 w IDMZ (lab v1, T31). allow_anonymous wyłączone.
+# Most z A14 (konto most-a14) tylko zapisuje telemetrię i stan; bramka A15 tylko je czyta.
+# Tematów komend nie obejmuje żadna reguła: z IDMZ nie da się ich wysłać do OT. Konto most-a14 nie ma
+# praw odczytu, więc A18 niczego nie dostarcza przez most do A14; wiadomości, które mimo to przyszłyby
+# z A18, A14 odsuwa pod prefiks kwarantanna/ (most-a14.conf), bo mosty pomijają ACL po stronie A14.
+user most-a14
+topic write wood-tech/hala1/+/telemetria
+topic write wood-tech/hala1/odpylanie/stan
+
+user bramka
+topic read wood-tech/hala1/+/telemetria
+topic read wood-tech/hala1/odpylanie/stan

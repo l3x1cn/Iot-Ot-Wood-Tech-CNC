@@ -114,37 +114,51 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 |---|---|---|
 | Z1 komórka CNC | 10.10.11.0/24 | `cnc-1` .11, `cnc-2` .12, `atakujacy-z1` .66 (przejęty, tylko profil `atak`) |
 | Z2 odpylanie | 10.10.12.0/24 | `plc-odpylanie` .21 |
-| Z4 operacje | 10.10.30.0/24 | `broker-lokalny` (A14) .14, `serwer` .31, `cad-stacja` .41 |
-| Z5 IDMZ | 10.10.35.0/24 | `bramka` Node-RED (A15) .15 — filtruje telemetrię do chmury |
+| Z4 operacje | 10.10.30.0/24 | `broker-lokalny` (A14) .14, `serwer` .31 (HTTPS 443), `cad-stacja` .41 |
+| Z5 IDMZ | 10.10.35.0/24 | `broker-idmz` (A18) .14, `bramka` Node-RED (A15) .15 — czyta A18 i filtruje telemetrię do chmury, `sonda-z5` .66 (testowy, tylko profil `atak`) |
 | Z6 biuro | 10.10.40.0/24 | `biuro-pc` .66 (przejęty, tylko profil `atak`) |
 | Z8 internet/chmura | 203.0.113.0/24 | `chmura-mqtt` .10 |
 
 Zapory adresem interfejsu kończą każdą strefę: fw-ot ma .254 w Z1–Z4 i .253 w Z5, fw-it .254 w Z5/Z6 i
-203.0.113.2 w Z8. Kanały zrealizowane w labie: CAD → obrabiarki (G-code 8080), obrabiarki i PLC →
-lokalny broker A14 (MQTT 8883, TLS), bramka IDMZ → A14 (C07) oraz → chmura (C09), biuro → internet (443/587/993).
+203.0.113.2 w Z8. Kanały zrealizowane w labie: CAD → obrabiarki (podpisany G-code po HTTPS 8443), obrabiarki i PLC →
+lokalny broker A14 (MQTT 8883, TLS), A14 → A18 (most MQTT, C07), bramka IDMZ → chmura (C09), biuro → internet (443/587/993).
 
 ### Co zmienia się względem v0
 
 1. Płaską sieć zastępują strefy Purdue z IDMZ na poziomie 3.5; dwie zapory zamiast jednego routera bez filtrowania.
 2. Maszyny piszą telemetrię do **lokalnego** brokera A14 w strefie operacji, a nie wprost do chmury.
-3. Z przejętego biura nie ma już drogi do obrabiarek (8080), serwera projektów (80), PLC (Modbus 502)
+3. Z przejętego biura nie ma już drogi do obrabiarek (8443), serwera projektów (443), PLC (Modbus 502)
    ani do lokalnego i chmurowego brokera MQTT — potwierdzają to testy odwrotne do słabości v0.
+4. KO11: G-code z podpisem wydania i po HTTPS na przepływach F04 (serwer → stacja CAD) i C01 (stacja CAD →
+   obrabiarka); obrabiarka wczytuje tylko program z poprawnym podpisem.
+5. KO12: z IDMZ nie otwiera się żadne połączenie do stref OT; dane do IDMZ wypycha lokalny broker A14 mostem
+   do brokera A18.
 
 MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery mają certyfikaty z własnego CA
 (`lab/v1/certs/`, `make v1-certs`), a konta i hasła generuje `make v1-passwd` (`lab/v1/secrets/`) — klucze i
-hasła nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (plik `lab/v1/mosquitto/acl`),
-a bramka A15 tylko czyta.
+hasła nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (pliki `lab/v1/mosquitto/acl`
+i `idmz-acl`), most A14 tylko wypycha telemetrię i stan, a bramka A15 tylko czyta A18. Most pomija ACL dla
+wiadomości przychodzących, więc wszystko, co przychodzi z A18 do A14, trafia pod prefiks `kwarantanna/`
+(`topic # in 0 kwarantanna/ ""` w `most-a14.conf`) i nie dociera do tematów komend. Mechanizm wynika ze źródeł
+mosquitto 2.0.22 (most pomija ACL, a tematy przychodzące są mapowane pod `kwarantanna/`) i sprawdza go w CI
+`test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz`.
 
-Bramka Node-RED A15 w IDMZ (T12) jest jedynym wyjściem danych produkcyjnych do chmury: czyta lokalny broker
-A14 (konto tylko do odczytu), wybiera i upraszcza pola telemetrii (odcina m.in. `sha256` i geometrię toru)
-i publikuje wynik do brokera w chmurze A09 pod tematem `wood-tech/chmura/...`. Nie subskrybuje chmury (F07),
-więc z chmury nie ma drogi powrotnej do OT. Przepływ konfigurują pliki w `lab/v1/bramka/` (`flows.json`,
-`settings.js` bez edytora i API admina, `flows_cred.json` z `${ENV}` zamiast haseł). NET_ADMIN służy tylko
-do ustawienia tras przez obie zapory. Testy: `make test-bramka`.
+Bramka Node-RED A15 w IDMZ (T12) jest jedynym wyjściem danych produkcyjnych do chmury: czyta broker A18 w IDMZ
+(konto tylko do odczytu; dane wypycha tam A14), wybiera i upraszcza pola telemetrii (odcina m.in. `sha256`
+i geometrię toru) i publikuje wynik do brokera w chmurze A09 pod tematem `wood-tech/chmura/...`. Nie
+subskrybuje chmury (F07), więc z chmury nie ma drogi powrotnej do OT. Przepływ konfigurują pliki w
+`lab/v1/bramka/` (`flows.json`, `settings.js` bez edytora i API admina, `flows_cred.json` z `${ENV}` zamiast
+haseł). Node-RED działa jako `node-red`, a `NET_ADMIN` służy tylko skryptowi startowemu do ustawienia trasy
+przez fw-it. Testy: `make test-bramka`.
+
+Podpis wydania G-code (T30, KO11) generuje `make v1-podpisy` (wołają go `v1-up*`): klucz Ed25519 i podpisy
+programów z `lab/wspolne/projekty` trafiają do `lab/v1/secrets/podpis/` (poza repo). Serwer podaje programy
+i podpisy po HTTPS, stacja CAD wysyła program z nagłówkiem `X-Podpis`, a obrabiarka bez poprawnego podpisu
+odrzuca program: odpowiada HTTP 403 i zapisuje zdarzenie `program_odrzucony`.
 
 ## Eksperyment T16 — podmiana G-code w locie (Tampering)
 
-Kontrolowany incydent do zagrożenia ZG10: w kanale C01 (stacja CAD → obrabiarka, jawny HTTP 8080) G-code
+Kontrolowany incydent do zagrożenia ZG10: w `v0` w kanale C01 (stacja CAD → obrabiarka, jawny HTTP 8080) G-code
 idzie bez uwierzytelnienia i bez kontroli integralności, więc da się go podmienić w locie. Narzędzie
 [`podmien_gcode.py`](obrazy/atakujacy/podmien_gcode.py) w obrazie atakującego wchodzi w rolę
 Adversary-in-the-Middle (`arpspoof` + `nftables redirect` + proxy HTTP) i podmienia posuw frezowania;
@@ -154,26 +168,28 @@ obrabiarka wykonuje zmieniony program, a jej log `program_wczytany` ma inny SHA-
 
 ```bash
 make v0-up-atak && make test-tampering      # v0: podmiana z biura udana
-make v1-up-atak && make test-tampering-v1   # v1: ten sam atak z biura nieudany (segmentacja)
+make v1-up-atak && make test-tampering-v1   # v1: ten sam atak z biura i z wnętrza Z1 nieudany
 make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), dowody w evidence/etap-4/
 ```
 
-W `v1` z biura (Z6) atak nie przechodzi, ale z przejętego urządzenia w strefie komórki (`atakujacy-z1` w Z1)
-nadal tak — segmentacja nie zastępuje kontroli integralności C01 (KP01). To ryzyko szczątkowe pokazuje
-`make t16`.
+W `v1` z biura (Z6) atak nie przechodzi dzięki segmentacji. Z przejętego urządzenia w strefie komórki
+(`atakujacy-z1` w Z1) też nie przechodzi: C01 idzie po HTTPS, a obrabiarka odrzuca program bez poprawnego
+podpisu wydania (KO11). Ryzyko szczątkowe to powtórzenie podpisanego programu i brak filtrowania ruchu
+wewnątrz strefy (KP06).
 
 ## Logi incydentu T17
 
-`make t17` odtwarza incydent z pozycji C eksperymentu T16 (lab `v1`, podmiana z wnętrza strefy Z1) z okresem
-normalnej pracy przed i po ataku i zbiera ślady ze wszystkich źródeł: logi obrabiarki i stacji CAD, log i
-telemetrię brokera A14, liczniki i tablicę sąsiadów zapory fw-ot, tablicę ARP obrabiarki oraz nagranie strefy
-Z1. [`scripts/os_czasu_incydentu.py`](../scripts/os_czasu_incydentu.py) składa z nich oś czasu ze wskaźnikami
+`make t17` zbiera ślady incydentu z pozycji C eksperymentu T16 (lab `v1`, strefa Z1) z okresem normalnej
+pracy przed i po ataku: logi obrabiarki i stacji CAD, log i telemetrię brokera A14, liczniki i tablicę
+sąsiadów zapory fw-ot, tablicę ARP obrabiarki oraz nagranie strefy Z1.
+[`scripts/os_czasu_incydentu.py`](../scripts/os_czasu_incydentu.py) składa z nich oś czasu ze wskaźnikami
 W1–W4 i telemetrię z etykietą `normalny`/`atak` pod AI w Etapie 5. Opis:
 [`docs/eksperymenty/t17-logi-incydentu.md`](../docs/eksperymenty/t17-logi-incydentu.md).
 
 > Stan sprzed korekty T28–T33: dowody T17 pochodzą z labu w commicie `2539592` (pozycja C „udana”, G-code po
-> HTTP 8080, bramka czyta A14), a `make t17` odtwarza incydent sprzed KO11 po `git switch --detach 2539592`.
-> Po korekcie KO11 (po korekcie) zatrzymuje podmianę z wnętrza Z1; dowody w `evidence/etap-4/` są migawką.
+> HTTP 8080, bramka czyta A14). Po korekcie (KO11: podpis i HTTPS, KO12: C07 jako push) podmiana z wnętrza Z1
+> jest nieudana, więc `make t17` odtwarza incydent sprzed KO11 tylko w tamtym commicie:
+> `git switch --detach 2539592 && make t17`. Dowody w `evidence/etap-4/` są migawką; ich odświeżenie to T34.
 
 ```bash
 make v1-down && make t17   # ok. 6 min, wynik w evidence/etap-4/t17-*

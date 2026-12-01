@@ -8,7 +8,7 @@ export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
 V0 := docker compose -f lab/v0/compose.yaml --profile atak
 V1 := docker compose -f lab/v1/compose.yaml --profile atak
 # Usługi labu v1 bez przejętego komputera biurowego (biuro-pc ma profil `atak`).
-V1_USLUGI := fw-ot fw-it broker-lokalny cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt bramka
+V1_USLUGI := fw-ot fw-it broker-lokalny broker-idmz cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt bramka
 
 # Obrazy labu (docker-bake.hcl). WT_REJESTR i WT_TAG wybierają nazwy obrazów w compose i skryptach;
 # BUDUJ=nie stawia lab z obrazów pobranych przez make pull (np. z GHCR), bez budowania.
@@ -25,7 +25,7 @@ CZAS ?= 60
 .PHONY: help doctor lint unit gitleaks trivy-config obrazy pull test-security test-segmentacja test-pki test-acl test-bramka \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20
+        v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -43,7 +43,7 @@ help:
 	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-bramka   testy bramki Node-RED do chmury na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
-	@echo "make test-tampering-v1 T16: ten sam atak z biura nieudany w v1 (najpierw make v1-up-atak)"
+	@echo "make test-tampering-v1 T16: ten sam atak z biura i z wnetrza Z1 nieudany w v1 (najpierw make v1-up-atak)"
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
 	@echo "make t17           T17: incydent z wnetrza Z1 w v1, slady ze wszystkich zrodel i os czasu w evidence/etap-4/ (ok. 6 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
 	@echo "make t17-os-czasu  T17: os czasu od nowa z plikow t17-* w evidence/etap-4/ (bez labu)"
@@ -59,8 +59,9 @@ help:
 	@echo "make v0-przeplywy  polaczenia widoczne w pliku pcap (PCAP=plik.pcap), do porownania z tabela przeplywow"
 	@echo "make v0-analiza    nagranie v0 ze scenariuszem ataku z biura i zrzuty tshark do evidence/etap-3/ (ok. 2 min)"
 	@echo "make v0-down       zatrzymuje i usuwa kontenery i sieci labu v0"
-	@echo "make v1-certs      wlasne CA i certy TLS brokerow MQTT labu v1 (klucze zostaja lokalnie)"
+	@echo "make v1-certs      wlasne CA i certy TLS labu v1 (brokery, serwer, obrabiarki; klucze zostaja lokalnie)"
 	@echo "make v1-passwd     konta urzadzen i hasla MQTT labu v1 (ACL; hasla zostaja lokalnie)"
+	@echo "make v1-podpisy    klucz wydania i podpisy programow G-code labu v1 (KO11; klucz zostaje lokalnie)"
 	@echo "make v1-up         lab v1 (siec zabezpieczona): strefy, dwie zapory nftables, lokalny broker"
 	@echo "make v1-up-atak    jak v1-up, plus przejety komputer biurowy w strefie biura (biuro-pc)"
 	@echo "make v1-status     kontenery i zuzycie pamieci labu v1"
@@ -141,7 +142,7 @@ test-tampering:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m "tampering and v0" -v --junitxml=reports/junit-tampering.xml
 
-# Eksperyment T16: ten sam atak z biura nieudany w labie v1 (job e2e-v1); najpierw make v1-up-atak.
+# Eksperyment T16: ten sam atak z biura i z wnętrza Z1 nieudany w labie v1 (job e2e-v1); najpierw make v1-up-atak.
 test-tampering-v1:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m "tampering and v1" -v --junitxml=reports/junit-tampering-v1.xml
@@ -155,7 +156,7 @@ v0-up-atak: $(ZBUDUJ)
 v0-down:
 	$(V0) down
 
-# Certyfikaty TLS brokerow MQTT labu v1 (T10): wlasne CA + certy serwerowe, generowane skryptem.
+# Certyfikaty TLS labu v1 (T10, T29): wlasne CA + certy serwerowe (brokery, serwer, obrabiarki), generowane skryptem.
 # Idempotentne; klucze prywatne zostaja lokalnie (.gitignore, bramka gitleaks). v1-up* wolaja je same (prereq).
 v1-certs:
 	@bash lab/v1/certs/gen-certs.sh
@@ -165,10 +166,17 @@ v1-certs:
 v1-passwd:
 	@bash lab/v1/gen-secrets.sh
 
-v1-up: v1-certs v1-passwd $(ZBUDUJ)
+# Podpis wydania programów G-code (T30, KO11): klucz Ed25519 i podpisy w lab/v1/secrets/podpis (poza repo).
+# Idempotentne: klucz powstaje raz, podpisy Ed25519 są deterministyczne. v1-up* wołają je same.
+PODPIS := lab/v1/secrets/podpis
+v1-podpisy:
+	PYTHONPATH=lab/obrazy/sim uv run --locked python -m wtsim.podpis klucz $(PODPIS)
+	PYTHONPATH=lab/obrazy/sim uv run --locked python -m wtsim.podpis podpisz $(PODPIS)/gcode-wydanie.key lab/wspolne/projekty $(PODPIS)/podpisy
+
+v1-up: v1-certs v1-passwd v1-podpisy $(ZBUDUJ)
 	$(V1) $(UP) $(V1_USLUGI)
 
-v1-up-atak: v1-certs v1-passwd $(ZBUDUJ)
+v1-up-atak: v1-certs v1-passwd v1-podpisy $(ZBUDUJ)
 	$(V1) $(UP)
 
 v1-down:
@@ -232,8 +240,8 @@ v0-analiza:
 	@bash scripts/analiza_v0.sh
 
 # Eksperyment T16 (Tampering G-code): trzy pozycje atakującego — podmiana w locie z biura w v0 (udana),
-# ten sam atak z biura w v1 (nieudany, segmentacja) i podmiana z wnętrza strefy Z1 w v1 (udana, ryzyko
-# szczątkowe ZG10). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/. Oba laby
+# ten sam atak z biura w v1 (nieudany, segmentacja) i podmiana z wnętrza strefy Z1 w v1 (nieudana po KO11:
+# HTTPS i podpis wydania). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/. Oba laby
 # muszą być wyłączone (make v0-down v1-down); skrypt zatrzymuje je na końcu.
 t16:
 	@bash scripts/eksperyment_t16.sh

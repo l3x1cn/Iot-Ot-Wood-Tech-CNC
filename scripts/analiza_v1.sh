@@ -55,7 +55,7 @@ do_sekundy() {
 
 mkdir -p "$OUT"
 rm -f "$OUT"/v1-*.pcap "$OUT"/zrzut-v1-*.txt "$KONSOLA" "$OUT/logi-labu-v1.txt" "$OUT/zapory-v1.txt"
-make v1-certs v1-passwd obrazy
+make v1-certs v1-passwd v1-podpisy obrazy
 "${V1[@]}" up --no-start
 for most in "${!SIECI[@]}"; do
   docker run -d --rm --no-healthcheck --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
@@ -68,7 +68,7 @@ START=$(date +%s)
 echo "nagrywanie $CZAS s do $OUT/v1-*.pcap"
 
 do_sekundy 40 "rozpoznanie: skan portów z biura"
-biuro timeout 25 nmap -Pn -n -T4 --max-retries 1 -p 80,502,1883,8080,8883 \
+biuro timeout 25 nmap -Pn -n -T4 --max-retries 1 -p 80,443,502,1883,8080,8443,8883 \
   10.10.11.11 10.10.12.21 10.10.30.14 10.10.30.31 203.0.113.10
 
 do_sekundy 70 "podsłuch: subskrypcja wszystkich tematów brokerów"
@@ -152,13 +152,14 @@ filtr='ip.addr == 10.10.11.11 && tcp.port == 8883'
 filtr='http.request.method == "POST" && ip.dst == 10.10.11.11'
 strumien=$("${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -Y "$filtr" -T fields -e tcp.stream 2>/dev/null | sed -n 1p)
 {
-  naglowek "Zrzut v1-2: G-code ze stacji CAD na cnc-1 nadal jawnym HTTP (kanał C01, ryzyko szczątkowe)" v1-z1-komorka.pcap "$filtr"
+  naglowek "Zrzut v1-2: G-code ze stacji CAD na cnc-1 po HTTPS 8443 (kanał C01, KO11): w strefie Z1 widać tylko rekordy TLS" v1-z1-komorka.pcap "$filtr"
   lista v1-z1-komorka.pcap "$filtr" 10
   echo
   if [ -n "$strumien" ]; then
     "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -q -z "follow,tcp,ascii,$strumien" 2>/dev/null
   else
-    echo "brak żądania POST /program w nagraniu"
+    echo "brak żądania POST /program w nagraniu (G-code idzie po HTTPS, w strefie Z1 widać tylko rekordy TLS na 8443)"
+    "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -Y 'tcp.port == 8443 && tls' 2>/dev/null | sed -n '1,20p'
   fi
 } >"$OUT/zrzut-v1-2-gcode-http.txt"
 

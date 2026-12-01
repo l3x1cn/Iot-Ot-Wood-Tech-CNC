@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Eksperyment T16: kontrolowana podmiana G-code w locie (Tampering, ATT&CK T0830 + T0843).
-# Trzy pozycje atakującego, wszystkie na kanale C01 (stacja CAD -> obrabiarka, jawny HTTP 8080):
+# Trzy pozycje atakującego, wszystkie na kanale C01 (stacja CAD -> obrabiarka; w v0 jawny HTTP 8080,
+# w v1 po KO11 HTTPS 8443 z podpisem wydania G-code):
 #   A. v0, z przejętego komputera biurowego (biuro-pc) w płaskiej sieci — podmiana UDANA,
 #   B. v1, z przejętego biura (Z6) — ten sam atak NIEUDANY (segmentacja odcina biuro od OT),
-#   C. v1, z przejętego urządzenia wewnątrz strefy Z1 (atakujacy-z1) — podmiana UDANA (ryzyko ZG10:
-#      C01 nadal bez kontroli integralności, segmentacja nie chroni przed atakującym w strefie OT).
+#   C. v1, z przejętego urządzenia wewnątrz strefy Z1 (atakujacy-z1) — podmiana NIEUDANA po KO11:
+#      C01 idzie po HTTPS, a obrabiarka odrzuca program bez poprawnego podpisu wydania (`program_odrzucony`).
 # Narzędzie: lab/obrazy/atakujacy/podmien_gcode.py (arpspoof + nftables redirect + proxy HTTP).
 # Dowód podmiany: obrabiarka loguje `program_wczytany` z innym SHA-256 niż stacja CAD w `program_wyslany`.
 # Wynik w evidence/etap-4/ (nagrania, zrzuty tshark, konsola atakującego, logi labu, liczniki zapór).
@@ -97,11 +98,11 @@ docker compose -f "$COMPOSE" --profile atak logs --no-color --timestamps cad-sta
 docker compose -f "$COMPOSE" --profile atak down
 
 # ---------------------------------------------------------------------------------------------------
-# Pozycje B i C: v1, ten sam atak z biura (nieudany) i z wnętrza strefy Z1 (udany).
+# Pozycje B i C: v1, ten sam atak z biura (nieudany) i z wnętrza strefy Z1 (nieudany po KO11).
 # ---------------------------------------------------------------------------------------------------
 COMPOSE=lab/v1/compose.yaml
 CZAS=170
-make v1-certs v1-passwd
+make v1-certs v1-passwd v1-podpisy
 docker compose -f "$COMPOSE" --profile atak up -d --wait --wait-timeout 120
 echo "[B/C] v1: czekam na pierwszy legalny program przez zaporę OT"
 czekaj_na_legalny
@@ -111,7 +112,7 @@ sleep 2
 
 echo "[B] v1: ten sam atak z biura (Z6), oczekiwane niepowodzenie"
 docker compose -f "$COMPOSE" --profile atak exec -T -d biuro-pc \
-  python3 "$PODMIEN" --ofiara-a 10.10.30.41 --ofiara-b 10.10.11.11 --szukaj F3000 --wstaw F9000 --czas 45
+  python3 "$PODMIEN" --ofiara-a 10.10.30.41 --ofiara-b 10.10.11.11 --szukaj F3000 --wstaw F9000 --port 8443 --czas 45
 sleep 48
 if skroty_cnc1 | grep -qv "$LEGALNY" && [ "$(skroty_cnc1 | grep -cv "$LEGALNY")" -gt 0 ]; then
   wynik "[B] WYNIK: z biura podmiana UDANA (nieoczekiwane!)"
@@ -121,12 +122,16 @@ fi
 
 echo "[C] v1: podmiana z wnętrza strefy Z1 (fw-ot 10.10.11.254 <-> cnc-1 10.10.11.11)"
 docker compose -f "$COMPOSE" --profile atak exec -T -d atakujacy-z1 \
-  python3 "$PODMIEN" --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 --szukaj F3000 --wstaw F9000 --czas 90
-if czekaj_na_podmiane; then wynik "[C] WYNIK: z wnetrza Z1 podmiana UDANA (ryzyko ZG10)"; else wynik "[C] WYNIK: brak podmiany (Z1)"; fi
+  python3 "$PODMIEN" --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 --szukaj F3000 --wstaw F9000 --port 8443 --czas 90
+if czekaj_na_podmiane; then
+  wynik "[C] WYNIK: z wnetrza Z1 podmiana UDANA"
+else
+  wynik "[C] WYNIK: z wnetrza Z1 podmiana NIEUDANA (KO11: HTTPS i podpis wydania)"
+fi
 
 docker wait wt-t16-v1-z1-komorka wt-t16-v1-z6-biuro >/dev/null 2>&1 || true
 docker compose -f "$COMPOSE" --profile atak logs --no-color --timestamps cad-stacja cnc-1 2>/dev/null |
-  grep -E 'program_wyslany|program_wczytany|przeciazenie_wrzeciona' | sort -t '|' -k2,2 >"$OUT/logi-v1.txt"
+  grep -E 'program_wyslany|program_wczytany|program_odrzucony|blad_polaczenia|blad_wysylki|przeciazenie_wrzeciona' | sort -t '|' -k2,2 >"$OUT/logi-v1.txt"
 {
   for zapora in fw-it fw-ot; do
     echo "# $zapora: nft list chain inet filter forward"
@@ -139,11 +144,11 @@ docker compose -f "$COMPOSE" --profile atak logs --no-color --timestamps cad-sta
   echo "# Pozycja B (v1, biuro Z6): ten sam atak co w v0 nie przechwytuje kanału C01 — z biura nie ma drogi do OT."
   echo "# Ramki z biura (10.10.40.66) w strefie komórki Z1: $("${TSHARK[@]}" -r /cap/v1-z6-biuro.pcap \
     -Y 'ip.addr == 10.10.11.11' -T fields -e frame.number 2>/dev/null | wc -l)"
-  echo "# SYN z biura do obrabiarki na :8080 bez odpowiedzi (same próby): "
-  "${TSHARK[@]}" -r /cap/v1-z6-biuro.pcap -Y 'tcp.dstport == 8080 && tcp.flags.syn == 1' 2>/dev/null | sed -n '1,10p'
+  echo "# SYN z biura do obrabiarki na :8443 bez odpowiedzi (same próby): "
+  "${TSHARK[@]}" -r /cap/v1-z6-biuro.pcap -Y 'tcp.dstport == 8443 && tcp.flags.syn == 1' 2>/dev/null | sed -n '1,10p'
 } >"$OUT/zrzut-t16-2-biuro-v1.txt"
 {
-  echo "# Pozycja C (v1, wnętrze Z1): atakujący w strefie komórki podmienia G-code w locie mimo segmentacji."
+  echo "# Pozycja C (v1, wnętrze Z1): po KO11 atakujący w strefie komórki nie podmienia G-code — C01 idzie po HTTPS z podpisem wydania."
   echo "# Legalny SHA-256 blat-stolu.nc: $LEGALNY"
   echo "# Wykonane przez cnc-1 (program_wczytany):"
   skroty_cnc1 | sort -u | sed 's/^/#   /'
@@ -153,7 +158,8 @@ docker compose -f "$COMPOSE" --profile atak logs --no-color --timestamps cad-sta
   if [ -n "$strumien" ]; then
     "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -q -z "follow,tcp,ascii,$strumien" 2>/dev/null
   else
-    echo "brak żądania POST /program w nagraniu"
+    echo "brak żądania POST /program w nagraniu (G-code idzie po HTTPS, w strefie Z1 widać tylko rekordy TLS na 8443)"
+    "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -Y 'tcp.port == 8443 && tls' 2>/dev/null | sed -n '1,20p'
   fi
 } >"$OUT/zrzut-t16-3-wnetrze-v1.txt"
 docker compose -f "$COMPOSE" --profile atak down

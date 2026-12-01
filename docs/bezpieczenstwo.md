@@ -1,6 +1,6 @@
 # Model zagrożeń: STRIDE i MITRE ATT&CK for ICS
 
-Etap 4, zadanie T15. Macierz zagrożeń obejmuje każdy przepływ z [DFD](architektura/przeplywy-danych.md) (T04), aktywa o krytyczności „Krytyczna” z [inwentaryzacji](architektura/inwentaryzacja-aktywow.md) (T03), magazyny danych D1 i D2, encje zewnętrzne oraz nowe aktywa `v1` z [modelu stref](architektura/strefy-i-conduity.md) (T05). Każde zagrożenie ma kategorię STRIDE, techniki z macierzy [MITRE ATT&CK for ICS](https://attack.mitre.org/matrices/ics/), ryzyko w `v0` i w `v1` oraz kontrole wdrożone w labie `v1` (T09–T13). To, co zostaje po `v1`, prowadzi do kolejnych zadań: przede wszystkim do eksperymentu z podmianą G-code (T16).
+Etap 4, zadanie T15. Macierz zagrożeń obejmuje każdy przepływ z [DFD](architektura/przeplywy-danych.md) (T04), aktywa o krytyczności „Krytyczna” z [inwentaryzacji](architektura/inwentaryzacja-aktywow.md) (T03), magazyny danych D1 i D2, encje zewnętrzne oraz nowe aktywa `v1` z [modelu stref](architektura/strefy-i-conduity.md) (T05). Każde zagrożenie ma kategorię STRIDE, techniki z macierzy [MITRE ATT&CK for ICS](https://attack.mitre.org/matrices/ics/), ryzyko w `v0` i w `v1` oraz kontrole wdrożone w labie `v1` (T09–T13). To, co zostaje po `v1`, prowadzi do kolejnych zadań (kolumna „Dalej”).
 
 ## Metoda
 
@@ -69,15 +69,17 @@ Każda kontrola jest w repozytorium i ma test na działającym labie `v1` albo d
 | ID | Kontrola | Zadanie | Plik | Dowód |
 |---|---|---|---|---|
 | KO01 | strefy i dwie zapory z polityką drop: biuro nie ma kanału do OT, z internetu nie otwiera się żadne połączenie | T09 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/fw-it/nftables.nft` | `test_v1_segmentacja.py::test_zapory_maja_polityke_drop`, `test_v1_segmentacja.py::test_segmentacja_broker_w_chmurze_niedostepny_z_biura` |
-| KO02 | kanał C01: programy na port 8080 obrabiarek wysyła tylko stacja CAD/CAM | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_cad_wysyla_gcode_na_obrabiarki`, `test_v1_segmentacja.py::test_segmentacja_api_cnc_niedostepne_z_biura` |
+| KO02 | kanał C01: programy na port 8443 obrabiarek wysyła tylko stacja CAD/CAM | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_cad_wysyla_gcode_na_obrabiarki`, `test_v1_segmentacja.py::test_segmentacja_api_cnc_niedostepne_z_biura` |
 | KO03 | PLC odpylania sam w strefie Z2, Modbus 502 tylko kanałem C05 z panelu | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_segmentacja_modbus_plc_niedostepny_z_biura` |
 | KO04 | serwer projektów osiągalny tylko w strefie Z4 | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_segmentacja_serwer_projektow_niedostepny_z_biura` |
-| KO05 | MQTT tylko po TLS na 8883, certyfikaty z własnego CA | T10 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_tls.py::test_broker_lokalny_przyjmuje_tls_z_konta`, `test_v1_tls.py::test_broker_lokalny_odrzuca_jawne_mqtt` |
-| KO06 | konta urządzeń w obu brokerach, bez klientów anonimowych | T11 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_acl.py::test_broker_odrzuca_anonimowe`, `test_v1_acl.py::test_broker_odrzuca_zle_haslo` |
-| KO07 | ACL tematów: urządzenie pisze i czyta tylko swoje tematy, bramka tylko czyta, tematów komend nie publikuje żadne konto w labie | T11 | `lab/v1/mosquitto/acl` | `test_v1_acl.py::test_publikacja_tylko_wlasnych_tematow`, `test_v1_acl.py::test_odczyt_tylko_wlasnych_tematow` |
+| KO05 | MQTT tylko po TLS na 8883 we wszystkich trzech brokerach (A14, A18, A09), certyfikaty z własnego CA | T10, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_tls.py::test_broker_lokalny_przyjmuje_tls_z_konta`, `test_v1_tls.py::test_broker_lokalny_odrzuca_jawne_mqtt` |
+| KO06 | konta urządzeń we wszystkich trzech brokerach (A14, A18, A09), bez klientów anonimowych | T11, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_acl.py::test_broker_odrzuca_anonimowe`, `test_v1_acl.py::test_broker_odrzuca_zle_haslo` |
+| KO07 | ACL tematów: urządzenie pisze i czyta tylko swoje tematy, most A14 tylko wypycha telemetrię i stan, bramka w IDMZ tylko czyta, tematów komend nie publikuje żadne konto w labie | T11, T31 | `lab/v1/mosquitto/acl`, `lab/v1/mosquitto/idmz-acl` | `test_v1_acl.py::test_publikacja_tylko_wlasnych_tematow`, `test_v1_acl.py::test_odczyt_tylko_wlasnych_tematow` |
 | KO08 | bramka Node-RED w IDMZ jedynym wyjściem do chmury: wybiera pola, nie subskrybuje chmury, a w chmurze klient tylko czyta | T12 | `lab/v1/bramka/flows.json`, `lab/v1/mosquitto/chmura-acl` | `test_v1_bramka.py::test_bramka_wybiera_pola`, `test_v1_bramka.py::test_surowe_tematy_nie_wychodza_do_chmury`, `test_v1_segmentacja.py::test_telemetria_nie_idzie_do_chmury` |
 | KO09 | lokalny broker A14 w strefie Z4: maszyny pracują i raportują bez chmury, a z biura broker jest nieosiągalny | T09, T10 | `lab/v1/compose.yaml` | `test_v1_segmentacja.py::test_telemetria_na_lokalnym_brokerze`, `test_v1_segmentacja.py::test_segmentacja_lokalny_broker_niedostepny_z_biura` |
-| KO10 | logi odrzuconych pakietów na zaporach i logi połączeń brokerów z nazwą konta | T09, T11 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf` | `evidence/etap-3/zapory-v1.txt`, `evidence/etap-3/logi-labu-v1.txt` |
+| KO10 | liczniki odrzuconych pakietów na zaporach (`counter`) i logi połączeń brokerów z nazwą konta; zapis odrzuceń do logu daje T17, bo reguła `log` w przestrzeni nazw kontenera bez `nf_log_all_netns` nic nie zapisuje | T09, T11 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf` | `evidence/etap-3/zapory-v1.txt`, `evidence/etap-3/logi-labu-v1.txt` |
+| KO11 | G-code podpisany przy wydaniu (Ed25519 nad nazwą i treścią): obrabiarka wczytuje tylko program z poprawnym podpisem, a F04 i C01 idą po HTTPS z certyfikatami z CA labu | T30 | `lab/obrazy/sim/wtsim/podpis.py`, `lab/obrazy/sim/wtsim/cnc.py`, `lab/v1/fw-ot/nftables.nft` | `test_v1_podpis.py::test_cnc_odrzuca_program_bez_podpisu`, `test_v1_podpis.py::test_cnc_odrzuca_zmieniony_program`, `test_v1_tampering.py::test_podmiana_z_wnetrza_z1_nie_przechodzi` |
+| KO12 | kanał C07 jako push: lokalny broker A14 wypycha dane mostem do brokera A18 w IDMZ, a fw-ot nie przepuszcza żadnego połączenia otwieranego z IDMZ do OT; most pomija ACL (wynika to ze źródeł mosquitto 2.0.22), więc wszystko, co przychodzi z A18 do A14, jest mapowane pod prefiks `kwarantanna/` i nie pasuje do żadnej subskrypcji komend; sprawdza to test w CI | T31 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/gen-secrets.sh` | `test_v1_segmentacja.py::test_idmz_nie_otwiera_polaczen_do_ot`, `test_v1_segmentacja.py::test_a14_wypycha_dane_do_idmz`, `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz` |
 
 ## Kontrole planowane
 
@@ -85,11 +87,11 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 
 | ID | Kontrola | Zadanie |
 |---|---|---|
-| KP01 | integralność i poufność G-code w kanale C01: obrabiarka przyjmuje tylko program z poprawnym podpisem (HMAC albo podpis stacji CAD) i po kanale szyfrowanym; eksperyment pokaże, czy segmentacja sama wystarcza | T16 |
 | KP02 | wzajemne uwierzytelnianie certyfikatami (mTLS) wszystkich klientów MQTT zamiast haseł | T25 |
 | KP03 | zbieranie logów incydentu z obrabiarek, PLC, brokera i zapór oraz ich podgląd | T17, T27 |
 | KP04 | lokalna detekcja anomalii prądu wrzeciona na ESP32 z alarmem bez chmury | T19, T20, T21 |
 | KP05 | sprawdzenie, czy fałszywa komenda wyłączenia odpylania przechodzi w `v1` | T26 |
+| KP06 | filtrowanie ruchu wewnątrz strefy Z1 (osobne sieci albo reguły dla każdej obrabiarki), żeby przejęta obrabiarka nie docierała do usług drugiej | T36 |
 
 ## Macierz zagrożeń
 
@@ -102,10 +104,10 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG05 | F02 | D | zablokowana komenda STOP, operator nie zatrzyma maszyny zdalnie | T0803, T0813 | średnie | KO07, KO09 | niskie | — |
 | ZG06 | F03 | T | fałszywy stan odpylania ukrywa wzrost stężenia pyłu | T0830, T0856, T0832 | wysokie | KO05, KO06, KO07 | niskie | — |
 | ZG07 | F03 | I | podsłuch stanu odpylania | T0842, T0801 | niskie | KO05 | niskie | — |
-| ZG08 | F04 | T | podmiana programu przy pobieraniu z serwera projektów (jawny HTTP 80) | T0830, T0831 | wysokie | KO01, KO04 | średnie | T16, KP01 |
-| ZG09 | F04 | I | podsłuch G-code i projektów pobieranych z serwera | T0842, T0882 | wysokie | KO01, KO04 | średnie | KP01 |
-| ZG10 | F05 | T | podmiana G-code w locie w kanale C01 (jawny HTTP 8080): wadliwe wyroby, przeciążone wrzeciono; w `v1` z przejętego urządzenia w Z4 albo Z1 | T0830, T0843, T0831, T0879 | wysokie | KO02, KO01 | średnie | T16, KP01, KP04 |
-| ZG11 | F05 | I | podsłuch G-code w kanale C01 | T0842, T0882 | wysokie | KO02, KO01 | średnie | KP01 |
+| ZG08 | F04 | T | podmiana programu przy pobieraniu z serwera projektów (w `v0` jawny HTTP 80) | T0830, T0831 | wysokie | KO01, KO04, KO11 | niskie | — |
+| ZG09 | F04 | I | podsłuch G-code i projektów pobieranych z serwera | T0842, T0882 | wysokie | KO01, KO04, KO11 | niskie | — |
+| ZG10 | F05 | T | podmiana G-code w locie w kanale C01: wadliwe wyroby, przeciążone wrzeciono; w `v1` obrabiarka odrzuca program bez poprawnego podpisu wydania, a C01 idzie po HTTPS | T0830, T0843, T0831, T0879 | wysokie | KO02, KO11, KO01 | niskie | KP04 |
+| ZG11 | F05 | I | podsłuch G-code w kanale C01 | T0842, T0882 | wysokie | KO02, KO01, KO11 | niskie | — |
 | ZG12 | F05 | D | blokada wysyłki programów, przestój obrabiarek | T0814, T0828 | średnie | KO01, KO02 | niskie | — |
 | ZG13 | F06 | I | odczyt danych zakładu w brokerze w chmurze przez dowolnego klienta | T0883, T0882 | średnie | KO06, KO08 | niskie | — |
 | ZG14 | F07 | T | komenda z internetu przez broker w chmurze trafia na obrabiarkę | T0883, T0855, T0831 | wysokie | KO01, KO08 | niskie | — |
@@ -116,10 +118,10 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG19 | F11 | T | zmieniony harmonogram produkcji z przejętego biura | T0828 | niskie | KO01 | niskie | — |
 | ZG20 | F12 | T | plan zleceń przenosi plik na stację CAD przez granicę IT i OT | T0867, T0828 | średnie | KO01 | niskie | — |
 | ZG21 | F13 | I | podsłuch projektów zapisywanych na serwerze | T0842, T0882 | średnie | KO04 | niskie | — |
-| ZG22 | A01, A02 | S | dowolny host podszywa się pod stację CAD i wgrywa program (API 8080 bez uwierzytelnienia) | T0843, T0831 | wysokie | KO02 | średnie | T16, KP01 |
+| ZG22 | A01, A02 | S | dowolny host podszywa się pod stację CAD i wgrywa program; w `v1` przechodzi tylko legalny, podpisany program (ryzyko szczątkowe: powtórzenie) | T0843, T0831 | wysokie | KO02, KO11 | niskie | — |
 | ZG23 | A01, A02 | R | brak śladu, kto wgrał program i kto wydał komendę | — | średnie | KO10 | średnie | T17, KP03 |
 | ZG24 | A01, A02 | D | zalanie API obrabiarki albo seria komend STOP | T0814, T0855, T0813 | wysokie | KO01, KO02, KO07 | niskie | — |
-| ZG25 | A01, A02 | E | przejęta obrabiarka atakuje drugą w tej samej strefie, ruch wewnątrz Z1 nie jest filtrowany | T0866, T0843 | wysokie | KO01 | średnie | T16, KP01 |
+| ZG25 | A01, A02 | E | przejęta obrabiarka atakuje drugą w tej samej strefie, ruch wewnątrz Z1 nie jest filtrowany; wgranie programu blokuje KO11 | T0866, T0843 | wysokie | KO01, KO11 | średnie | KP06 |
 | ZG26 | A03 | S | dowolny klient Modbus udaje panel HMI | T0848, T0855 | wysokie | KO03 | średnie | T26, KP05 |
 | ZG27 | A03 | R | zapis cewki PLC nie zostawia śladu, kto go wykonał | — | średnie | KO10 | średnie | T17, KP03 |
 | ZG28 | A08 | E | płaska sieć: każde urządzenie dociera do każdego, skan i ruch boczny z biura | T0846, T0886 | wysokie | KO01 | niskie | — |
@@ -128,13 +130,14 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG31 | A09 | E | przejęty broker w chmurze steruje zakładem | T0883, T0855 | wysokie | KO08 | niskie | — |
 | ZG32 | A09 | D | niedostępność brokera w chmurze | T0815 | średnie | KO09 | niskie | — |
 | ZG33 | A14 | S | skradzione hasło urządzenia pozwala publikować w jego imieniu | T0859, T0856 | — | KO06, KO07 | średnie | T25, KP02 |
-| ZG34 | A15 | E | przejęta bramka w IDMZ jako przyczółek do OT | T0886, T0866 | — | KO07, KO01 | niskie | — |
+| ZG34 | A15 | E | przejęta bramka w IDMZ jako przyczółek do OT | T0886, T0866 | — | KO12, KO01 | niskie | — |
 | ZG35 | A12 | S | obcy telefon w Wi-Fi hali ze wspólnym hasłem jest w sieci maszyn | T0860 | wysokie | KO01 | średnie | strefa Z7 poza symulacją, opis w T05 |
-| ZG36 | D1 | T | zmieniony plik `.nc` na serwerze projektów trafia na maszyny | T0873, T0843 | wysokie | KO04 | średnie | T16, KP01 |
+| ZG36 | D1 | T | zmieniony plik `.nc` na serwerze projektów trafia na maszyny; bez klucza wydania nie da się go podpisać | T0873, T0843 | wysokie | KO04, KO11 | niskie | — |
 | ZG37 | D1 | I | kradzież projektów CAD (własność intelektualna) | T0811, T0882 | wysokie | KO04 | niskie | — |
 | ZG38 | D2 | T | zmiana cewek i rejestrów PLC odpylania | T0836, T0855 | wysokie | KO03 | średnie | T26, KP05 |
 | ZG39 | E1 | S | obcy klient udaje odbiorcę danych w chmurze i czyta albo publikuje | T0883, T0859 | wysokie | KO06, KO08 | niskie | — |
 | ZG40 | E1 | R | wyparcie się komendy wysłanej z chmury | — | średnie | KO08 | niskie | — |
+| ZG41 | A18 | E | przejęty broker MQTT w IDMZ jako przyczółek do OT | T0886 | — | KO12, KO07 | niskie | — |
 
 ## Podsumowanie
 
@@ -143,9 +146,9 @@ Liczba zagrożeń według ryzyka:
 | Ryzyko | v0 | v1 |
 |---|---|---|
 | wysokie | 24 | 0 |
-| średnie | 12 | 16 |
-| niskie | 2 | 24 |
-| — | 2 | 0 |
+| średnie | 12 | 10 |
+| niskie | 2 | 31 |
+| — | 3 | 0 |
 
 Według kategorii STRIDE:
 
@@ -156,17 +159,17 @@ Według kategorii STRIDE:
 | R | 3 |
 | I | 7 |
 | D | 6 |
-| E | 4 |
+| E | 5 |
 
-Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–KO04) zamyka drogę z biura, z Wi-Fi i z internetu, a TLS, konta i ACL (KO05–KO07) zamykają MQTT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT.
+Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–KO04) zamyka drogę z biura, z Wi-Fi i z internetu, TLS, konta i ACL (KO05–KO07) zamykają MQTT, podpis wydania i HTTPS (KO11) zamykają podmianę G-code, a push C07 (KO12) odcina IDMZ od OT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT.
 
-## Ryzyko szczątkowe i wejście do T16
+## Ryzyko szczątkowe
 
-1. **G-code idzie jawnym HTTP w kanale C01 (ZG10, ZG11, ZG22).** Zapora fw-ot przepuszcza na port 8080 tylko stację CAD/CAM, ale nie sprawdza treści, a obrabiarka przyjmuje każdy program bez kontroli integralności. Z przejętego urządzenia w strefie Z4 albo Z1 (na przykład drugiej obrabiarki) da się podmienić program w locie. To główne zagrożenie scenariusza (Tampering G-code) i FR3 strefy Z1 pozostaje poniżej SL-T 3. Potwierdził to eksperyment [T16](eksperymenty/t16-podmiana-gcode.md): ten sam atak podmiany w locie udaje się w `v0` z biura, w `v1` z biura już nie (segmentacja), ale w `v1` z wnętrza strefy Z1 nadal tak — bo C01 nie ma integralności. Kontrolę, która go zatrzyma (podpis/HMAC i kanał szyfrowany), opisuje KP01; do czasu jej wdrożenia ZG10 zostaje na poziomie średnim.
-2. **Ruch wewnątrz strefy nie jest filtrowany (ZG25, ZG10).** Zapory dzielą strefy, ale nie urządzenia w jednej strefie.
-   - *Ryzyko rezydualne v1:* brak filtracji wewnątrz Z1. Obrabiarki są we wspólnej sieci L2, a ruch między nimi nie przechodzi przez fw-ot, więc z przejętego urządzenia w Z1 działa zatrucie ARP i podmiana G-code w locie ([T16](eksperymenty/t16-podmiana-gcode.md), pozycja C).
-   - *Rekomendacja produkcyjna:* izolacja portów (protected ports albo private VLAN) na switchu komórki.
-   - *W labie świadomie niewdrożone* (zakres dydaktyczny, decyzja zespołu w T36). Atak z wnętrza Z1 na treść programu zatrzyma dopiero KP01.
+1. **Powtórzenie legalnego programu (ZG22).** Podpis wiąże nazwę i treść programu, ale nie maszynę ani czas: urządzenie przejęte w Z1 może ponownie wysłać legalny, podpisany program. Skutek to wadliwy, ale niegroźny wyrób. Podmianę w locie z wnętrza Z1 zatrzymuje KO11, co pokazuje pozycja C eksperymentu [T16](eksperymenty/t16-podmiana-gcode.md).
+2. **Ruch wewnątrz strefy nie jest filtrowany (ZG25).** Zapory dzielą strefy, ale nie urządzenia w jednej strefie.
+   - *Ryzyko rezydualne v1:* brak filtracji wewnątrz Z1. Obrabiarki są we wspólnej sieci L2, a ruch między nimi nie przechodzi przez fw-ot, więc z przejętego urządzenia w Z1 działa zatrucie ARP ([T16](eksperymenty/t16-podmiana-gcode.md), pozycja C); podmianę treści programu zatrzymuje KO11.
+   - *Rekomendacja produkcyjna:* izolacja portów (protected ports albo private VLAN) na switchu komórki; mikrosegmentację opisuje KP06.
+   - *W labie świadomie niewdrożone* (zakres dydaktyczny, decyzja zespołu w T36).
 3. **Modbus nie ma uwierzytelnienia (ZG16, ZG26, ZG38).** PLC chroni tylko kanał C05 z jednym klientem. Panel HMI jest poza symulacją, a drugi scenariusz ataku na odpylanie (T26) sprawdzi, czy z innej strefy da się do PLC dotrzeć.
 4. **Hasła zamiast certyfikatów klientów (ZG33).** Skradzione hasło urządzenia działa z każdego hosta w strefie, z której jest kanał do brokera. Zamyka to mTLS (T25).
-5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory i broker logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera [T17](eksperymenty/t17-logi-incydentu.md): ślady podmiany G-code z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy Z1 w jednej osi czasu; podgląd na bieżąco da T27.
+5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory liczą odrzucone pakiety, a brokery logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera [T17](eksperymenty/t17-logi-incydentu.md): ślady podmiany G-code z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy Z1 w jednej osi czasu; podgląd na bieżąco da T27.

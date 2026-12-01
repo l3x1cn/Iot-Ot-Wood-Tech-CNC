@@ -15,11 +15,8 @@ topic read wood-tech/hala1/cnc-2/komenda
 user plc-odpylanie
 topic write wood-tech/hala1/odpylanie/stan
 
-# Bramka Node-RED z IDMZ (A15, dochodzi w T12): TYLKO odczyt telemetrii i stanu.
-# Nie publikuje niczego i nie czyta tematów komend — po jej przejęciu atakujący dostaje sam odczyt.
-user bramka
-topic read wood-tech/hala1/+/telemetria
-topic read wood-tech/hala1/odpylanie/stan
+# Most do A18 (T31) działa wewnątrz brokera: tematy telemetrii i stanu wypycha konfiguracja lab/v1/secrets/most-a14.conf,
+# a prawa konta most-a14 są po stronie A18 (idmz-acl).
 
 # Tematów komend (wood-tech/hala1/+/komenda) nie publikuje żadne konto w labie: START/STOP wydaje panel
 # operatora A10 (poza symulacją). Dzięki temu z przejętego biura ani z chmury nie da się wstrzyknąć komendy.
