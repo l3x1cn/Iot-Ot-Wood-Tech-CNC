@@ -22,7 +22,7 @@ concurrency:
 
 env:
   # = min_version z mise.toml: zmieniaj razem.
-  CI_MISE_VERSION: "2026.10.25"
+  CI_MISE_VERSION: "2026.11.9"
 
 jobs:
   zmiany:

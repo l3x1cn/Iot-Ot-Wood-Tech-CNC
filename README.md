@@ -29,7 +29,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 
 ## Przygotowanie środowiska
 
-Wymagania: Debian z Docker Engine z pluginami compose i buildx (użytkownik w grupie `docker`), [mise](https://mise.jdx.dev/getting-started.html) 2026.10.25 lub nowsze, git, GNU make, tcpdump, openssl.
+Wymagania: Debian z Docker Engine z pluginami compose i buildx (użytkownik w grupie `docker`), [mise](https://mise.jdx.dev/getting-started.html) 2026.11.9 lub nowsze, git, GNU make, tcpdump, openssl.
 
 ```bash
 mise install                  # narzędzia w wersjach z mise.toml

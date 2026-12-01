@@ -1,7 +1,7 @@
 # Wersje narzędzi zespołu (T01, wzorem secure-k8s-aiops); ten sam plik czyta CI (.github/workflows/ci.yml).
 # Zmiana wersji: PR. Nowe narzędzie dopisz też do listy w scripts/doctor.sh.
 # min_version to też wersja mise w CI (zmienna CI_MISE_VERSION w .github/workflows/ci.yml i dowody.yml): zmieniaj razem.
-min_version = "2026.10.25"
+min_version = "2026.11.9"
 
 [tools]
 python = "3.13.16"
