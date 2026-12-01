@@ -16,6 +16,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
+OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
 V1=(docker compose -f lab/v1/compose.yaml --profile atak)
 BIURO=("${V1[@]}" exec -T biuro-pc)
 OUT=evidence/etap-3
@@ -23,7 +25,7 @@ CZAS=140 # długość nagrania [s]
 # Nagrywane mosty Dockera (strefy z docs/architektura/strefy-i-conduity.md) i nazwy plików.
 declare -A SIECI=([wt1-z1]=v1-z1-komorka [wt1-z2]=v1-z2-odpylanie [wt1-z4]=v1-z4-operacje
   [wt1-z6]=v1-z6-biuro [wt1-internet]=v1-internet)
-TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark wood-tech/atakujacy:dev
+TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY"
   -n -o mqtt.show_msg_as_text:TRUE)
 KONSOLA=$OUT/konsola-biuro-pc-v1.txt
 
@@ -53,11 +55,11 @@ do_sekundy() {
 
 mkdir -p "$OUT"
 rm -f "$OUT"/v1-*.pcap "$OUT"/zrzut-v1-*.txt "$KONSOLA" "$OUT/logi-labu-v1.txt" "$OUT/zapory-v1.txt"
-make v1-certs v1-passwd
-"${V1[@]}" up --no-start --build
+make v1-certs v1-passwd v1-podpisy obrazy
+"${V1[@]}" up --no-start
 for most in "${!SIECI[@]}"; do
-  docker run -d --rm --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
-    -v "$PWD/$OUT:/cap" --entrypoint timeout wood-tech/router:dev "$CZAS" \
+  docker run -d --rm --no-healthcheck --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \
+    -v "$PWD/$OUT:/cap" --entrypoint timeout "$OBRAZ_ROUTER" "$CZAS" \
     tcpdump -i "$most" -nn -U -w "/cap/${SIECI[$most]}.pcap" >/dev/null
 done
 sleep 2
@@ -66,7 +68,7 @@ START=$(date +%s)
 echo "nagrywanie $CZAS s do $OUT/v1-*.pcap"
 
 do_sekundy 40 "rozpoznanie: skan portów z biura"
-biuro timeout 25 nmap -Pn -n -T4 --max-retries 1 -p 80,502,1883,8080,8883 \
+biuro timeout 25 nmap -Pn -n -T4 --max-retries 1 -p 80,443,502,1883,8080,8443,8883 \
   10.10.11.11 10.10.12.21 10.10.30.14 10.10.30.31 203.0.113.10
 
 do_sekundy 70 "podsłuch: subskrypcja wszystkich tematów brokerów"
@@ -150,13 +152,14 @@ filtr='ip.addr == 10.10.11.11 && tcp.port == 8883'
 filtr='http.request.method == "POST" && ip.dst == 10.10.11.11'
 strumien=$("${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -Y "$filtr" -T fields -e tcp.stream 2>/dev/null | sed -n 1p)
 {
-  naglowek "Zrzut v1-2: G-code ze stacji CAD na cnc-1 nadal jawnym HTTP (kanał C01, ryzyko szczątkowe)" v1-z1-komorka.pcap "$filtr"
+  naglowek "Zrzut v1-2: G-code ze stacji CAD na cnc-1 po HTTPS 8443 (kanał C01, KO11): w strefie Z1 widać tylko rekordy TLS" v1-z1-komorka.pcap "$filtr"
   lista v1-z1-komorka.pcap "$filtr" 10
   echo
   if [ -n "$strumien" ]; then
     "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -q -z "follow,tcp,ascii,$strumien" 2>/dev/null
   else
-    echo "brak żądania POST /program w nagraniu"
+    echo "brak żądania POST /program w nagraniu (G-code idzie po HTTPS, w strefie Z1 widać tylko rekordy TLS na 8443)"
+    "${TSHARK[@]}" -r /cap/v1-z1-komorka.pcap -Y 'tcp.port == 8443 && tls' 2>/dev/null | sed -n '1,20p'
   fi
 } >"$OUT/zrzut-v1-2-gcode-http.txt"
 

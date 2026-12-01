@@ -21,7 +21,7 @@ import csv
 import json
 import re
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 PROG_PRZECIAZENIA = 20.0  # [A], ten sam próg co PRAD_PRZECIAZENIE w wtsim.cnc
@@ -69,19 +69,19 @@ class Zdarzenie:
 def czas(wartosc: str | float) -> datetime:
     """Czas z logów labu jako UTC: ISO z %z albo Z, ISO bez strefy (broker, UTC) albo epoka (tshark)."""
     if isinstance(wartosc, (int, float)) or re.fullmatch(r"\d+(\.\d+)?", str(wartosc).strip()):
-        return datetime.fromtimestamp(float(wartosc), tz=timezone.utc)
+        return datetime.fromtimestamp(float(wartosc), tz=UTC)
     tekst = str(wartosc).strip().replace("Z", "+0000")
     for wzor in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S"):
         try:
             wynik = datetime.strptime(tekst, wzor)
         except ValueError:
             continue
-        return wynik.replace(tzinfo=timezone.utc) if wynik.tzinfo is None else wynik.astimezone(timezone.utc)
+        return wynik.replace(tzinfo=UTC) if wynik.tzinfo is None else wynik.astimezone(UTC)
     raise ValueError(f"nieznany format czasu: {wartosc!r}")
 
 
 def iso(chwila: datetime) -> str:
-    return chwila.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return chwila.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def czytaj(plik: Path) -> str:

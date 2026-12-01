@@ -2,13 +2,15 @@
 
 Data: 2026-11-30
 
+> **Stan sprzed korekty T28–T33.** Sprawozdanie opisuje lab z commitu `2539592`: pozycja C „udana”, G-code po HTTP 8080, bramka czyta lokalny broker A14. Po korekcie architektury (KO11: podpis G-code i HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana; dowody w `evidence/etap-4/` zostają jako migawka tamtego stanu. Odtworzenie: `git switch --detach 2539592 && make t17` (T16: `make t16`).
+
 ## Cel
 
 Przeanalizować ryzyko metodą STRIDE i powiązać scenariusze ataku z MITRE ATT&CK for ICS, a potem przeprowadzić w labie jeden kontrolowany eksperyment z manipulacją danymi. Wybraliśmy główne zagrożenie scenariusza: podmianę G-code w drodze ze stacji CAD na obrabiarkę (Tampering). Oddajemy macierz zagrożeń oraz logi, które pokazują obserwowalne ślady incydentu i są bazą pod detekcję anomalii w Etapie 5.
 
 ## Co zrobiliśmy
 
-1. **Macierz zagrożeń** (T15, [docs/bezpieczenstwo.md](../bezpieczenstwo.md)): STRIDE-per-element dla każdego przepływu z DFD (F01–F13), aktywów krytycznych, magazynów D1 i D2, encji zewnętrznych i nowych aktywów `v1`. 40 zagrożeń (ZG01–ZG40), każde z technikami ATT&CK for ICS (30 technik), ryzykiem w `v0` i `v1`, kontrolami wdrożonymi w labie `v1` (KO01–KO10) i, gdy ryzyko zostaje, zadaniem albo kontrolą planowaną (KP01–KP05).
+1. **Macierz zagrożeń** (T15, [docs/bezpieczenstwo.md](../bezpieczenstwo.md); migawka z dnia oddania: [evidence/etap-4/macierz-zagrozen.md](../../evidence/etap-4/macierz-zagrozen.md)): STRIDE-per-element dla każdego przepływu z DFD (F01–F13), aktywów krytycznych, magazynów D1 i D2, encji zewnętrznych i nowych aktywów `v1`. 40 zagrożeń (ZG01–ZG40), każde z technikami ATT&CK for ICS (30 technik), ryzykiem w `v0` i `v1`, kontrolami wdrożonymi w labie `v1` (KO01–KO10) i, gdy ryzyko zostaje, zadaniem albo kontrolą planowaną (w tamtym stanie KP01–KP05; kontrolę integralności G-code, wtedy KP01, wdrożyła korekta jako KO11 (po korekcie)).
 2. **Eksperyment: podmiana G-code w locie** (T16, [docs/eksperymenty/t16-podmiana-gcode.md](../eksperymenty/t16-podmiana-gcode.md)): narzędzie [podmien_gcode.py](../../lab/obrazy/atakujacy/podmien_gcode.py) wchodzi między stację CAD a obrabiarkę `cnc-1` (ARP spoofing, przekierowanie nftables i proxy HTTP) i w programie `blat-stolu.nc` zmienia posuw `F3000` na `F9000`. Ten sam atak uruchamiamy z trzech pozycji: z biura w `v0`, z biura w `v1` i z wnętrza strefy komórki Z1 w `v1`. Skrypt: [scripts/eksperyment_t16.sh](../../scripts/eksperyment_t16.sh) (`make t16`).
 3. **Logi incydentu** (T17, [docs/eksperymenty/t17-logi-incydentu.md](../eksperymenty/t17-logi-incydentu.md)): incydent z pozycji C (jedynej, która w `v1` nadal się udaje) w trzech fazach: normalna praca, atak i powrót do normy. Ślady zbieramy z obrabiarki, stacji CAD, brokera A14, zapory fw-ot, tablic ARP i nagrania strefy Z1, a skrypt [os_czasu_incydentu.py](../../scripts/os_czasu_incydentu.py) układa je w jedną oś czasu ze wskaźnikami W1–W4 i zapisuje telemetrię z etykietą `normalny`/`atak`. Skrypt: [scripts/logi_incydentu_t17.sh](../../scripts/logi_incydentu_t17.sh) (`make t17`).
 
@@ -25,7 +27,7 @@ Pliki eksperymentu i logów są w [evidence/etap-4/](../../evidence/etap-4/READM
 
 ### Macierz zagrożeń
 
-Pełna macierz z [docs/bezpieczenstwo.md](../bezpieczenstwo.md). Opis kontroli KO i KP, tabela technik ATT&CK for ICS i metoda oceny ryzyka są w tym samym dokumencie.
+Pełna macierz z migawki [evidence/etap-4/macierz-zagrozen.md](../../evidence/etap-4/macierz-zagrozen.md) (stan sprzed korekty; bieżący model jest w [docs/bezpieczenstwo.md](../bezpieczenstwo.md)). W kolumnie „Dalej” KP01 oznacza kontrolę integralności G-code, wdrożoną po korekcie jako KO11 (po korekcie). Opis kontroli KO i KP, tabela technik ATT&CK for ICS i metoda oceny ryzyka są w modelu zagrożeń.
 
 | ID | Element | STRIDE | Zagrożenie | ATT&CK for ICS | Ryzyko v0 | Kontrole v1 | Ryzyko v1 | Dalej |
 |---|---|---|---|---|---|---|---|---|
@@ -196,7 +198,7 @@ Testy na labach uruchamiają joby `e2e` i `e2e-v1` w CI.
 
 ## Wnioski
 
-1. **Segmentacja usuwa ryzyko wysokie, ale nie przyczynę Tampering.** Po `v1` żadne zagrożenie nie ma ryzyka wysokiego, a atak z biura nie dociera do kanału C01 (pozycja B). Atakujący w strefie Z1 nadal podmienia program (pozycja C), bo C01 nie ma podpisu ani szyfrowania. ZG10 zostaje na poziomie średnim, a FR3 strefy Z1 poniżej SL-T 3, dopóki nie wdrożymy KP01 (podpis albo HMAC programu i kanał szyfrowany).
+1. **Segmentacja usuwa ryzyko wysokie, ale nie przyczynę Tampering.** Po `v1` żadne zagrożenie nie ma ryzyka wysokiego, a atak z biura nie dociera do kanału C01 (pozycja B). Atakujący w strefie Z1 nadal podmienia program (pozycja C), bo C01 nie ma podpisu ani szyfrowania. ZG10 zostaje na poziomie średnim, a FR3 strefy Z1 poniżej SL-T 3, dopóki nie wdrożymy kontroli integralności (w tamtym stanie KP01, dziś KO11 (po korekcie): podpis programu i kanał szyfrowany).
 2. **Ofiary widzą atak, infrastruktura nie.** Zapora i broker nie mają żadnego wskaźnika, a W1–W3 są w tablicach ARP, logach obrabiarki i stacji CAD oraz w ruchu strefy. Rozliczalność (ZG23, ZG27) wymaga zbierania logów z urządzeń OT (KP03), a nie tylko z zapór.
 3. **Stacja CAD może sama wykryć podmianę.** Obrabiarka odsyła skrót wczytanego programu, więc porównanie z wysłanym (W3) wykrywa incydent w chwili wgrania, 16 s po starcie ataku, bez podsłuchu sieci. Nie zapobiega mu.
 4. **Wejście do Etapu 5.** W4 (prąd powyżej 20 A) pojawia się najpóźniej, 29 s po starcie ataku, ale jako jedyny działa na brzegu bez dostępu do sieci i logów. Detektor TinyML na ESP32 (T19–T21) uczymy na telemetrii prądu: [t17-telemetria-cnc.csv](../../evidence/etap-4/t17-telemetria-cnc.csv) ma 609 próbek, w tym 38 z etykietą `atak`. Reguły W1–W3 trafią do dashboardu bezpieczeństwa (T27).

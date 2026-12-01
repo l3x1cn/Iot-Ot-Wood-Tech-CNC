@@ -1,6 +1,7 @@
 """Symulator obrabiarki CNC.
 
-- przyjmuje program G-code przez HTTP (POST /program), w v0 bez uwierzytelnienia i bez szyfrowania;
+- przyjmuje program G-code przez HTTP (POST /program); w v0 bez uwierzytelnienia i bez szyfrowania, w v1
+  po HTTPS i tylko z podpisem wydania (nagłówek X-Podpis, Ed25519 nad nazwą i treścią);
 - wykonuje program: każdy ruch G0/G1 trwa CZAS_RUCHU sekund;
 - co sekundę publikuje telemetrię wrzeciona po MQTT (prąd, obroty, posuw, głębokość, temperatura);
 - słucha komend START/STOP na temacie MQTT `<prefiks>/<id>/komenda`.
@@ -14,10 +15,17 @@ import json
 import os
 import random
 import re
+import socket
+import ssl
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from wtsim import podpis, zdrowie
 from wtsim.wspolne import klient_mqtt, log
 
 CNC_ID = os.environ.get("CNC_ID", "cnc-1")
@@ -26,6 +34,7 @@ HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
 CZAS_RUCHU = float(os.environ.get("CZAS_RUCHU", "1.5"))
 PRAD_MAX = 30.0  # zabezpieczenie nadprądowe falownika [A]
 PRAD_PRZECIAZENIE = 20.0  # próg ostrzeżenia [A]
+MAKS_TRESC = 1_048_576  # limit ciała POST /program [B]; mem_limit kontenera to 96 MB
 
 SLOWO = re.compile(r"([GMSFXYZ])(-?\d+(?:\.\d+)?)", re.IGNORECASE)
 
@@ -116,6 +125,16 @@ MASZYNA = Maszyna()
 
 
 class Http(BaseHTTPRequestHandler):
+    # Klucz publiczny wydania: gdy ustawiony, obrabiarka wczytuje tylko program z poprawnym podpisem (v1).
+    klucz: Ed25519PublicKey | None = None
+    timeout = 10
+
+    def setup(self) -> None:
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.settimeout(self.timeout)
+            self.request.do_handshake()
+        super().setup()
+
     def _odpowiedz(self, kod: int, dane: dict) -> None:
         tresc = json.dumps(dane, ensure_ascii=False).encode()
         self.send_response(kod)
@@ -130,18 +149,98 @@ class Http(BaseHTTPRequestHandler):
         else:
             self._odpowiedz(404, {"blad": "nie ma"})
 
-    def do_POST(self):
+    def do_POST(self) -> None:
         if self.path != "/program":
             self._odpowiedz(404, {"blad": "nie ma"})
             return
-        dlugosc = int(self.headers.get("Content-Length", "0"))
-        tekst = self.rfile.read(dlugosc).decode(errors="replace")
-        wynik = MASZYNA.wczytaj(tekst, self.headers.get("X-Program"))
-        log(CNC_ID, "program_wczytany", nadawca=self.client_address[0], **wynik)
+        surowe = self._tresc()
+        if surowe is None:
+            return
+        nazwa = self.headers.get("X-Program")
+        if self.klucz is not None:
+            powod = self._powod_odrzucenia(self.klucz, nazwa, surowe)
+            if powod:
+                log(
+                    CNC_ID,
+                    "program_odrzucony",
+                    nadawca=self.client_address[0],
+                    nazwa=nazwa,
+                    sha256=hashlib.sha256(surowe).hexdigest(),
+                    powod=powod,
+                )
+                self._odpowiedz(403, {"blad": "podpis", "powod": powod})
+                return
+        wynik = MASZYNA.wczytaj(surowe.decode(errors="replace"), nazwa)
+        weryfikacja = {"podpis": "ok"} if self.klucz is not None else {}
+        log(CNC_ID, "program_wczytany", nadawca=self.client_address[0], **wynik, **weryfikacja)
         self._odpowiedz(200, wynik)
 
-    def log_message(self, *_args):  # logi HTTP idą przez log() w do_POST
+    def _tresc(self) -> bytes | None:
+        """Ciało żądania albo `None` po odpowiedzi 400/411/413; długość jest sprawdzana przed odczytem."""
+        kod, dlugosc = ocen_dlugosc(self.headers.get("Content-Length"))
+        if kod is not None:
+            self._odpowiedz(kod, {"blad": "content_length"})
+            return None
+
+        return self.rfile.read(dlugosc)
+
+    def _powod_odrzucenia(self, klucz: Ed25519PublicKey, nazwa: str | None, surowe: bytes) -> str | None:
+        """Powód odrzucenia programu przy wymaganym podpisie albo `None`, gdy podpis jest poprawny."""
+        podpis_b64 = self.headers.get("X-Podpis")
+        if podpis_b64 is None:
+            return "brak_podpisu"
+        if nazwa is None or not podpis.sprawdz(klucz, nazwa, surowe, podpis_b64):
+            return "zly_podpis"
+
+        return None
+
+    def log_message(self, *_args: object) -> None:  # logi HTTP idą przez log() w do_POST
         pass
+
+
+class SerwerHttp(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(
+        self, request: socket.socket | tuple[bytes, socket.socket], client_address: tuple[str, int]
+    ) -> None:
+        """Nieudany uścisk TLS albo zerwane połączenie to zdarzenie w logu, a nie ślad stosu."""
+        log(CNC_ID, "blad_polaczenia", nadawca=client_address[0], blad=repr(sys.exc_info()[1]))
+
+
+def ocen_dlugosc(naglowek: str | None) -> tuple[int | None, int]:
+    """(kod HTTP błędu albo `None`, długość): 411 bez nagłówka, 400 gdy nie jest liczbą, 413 powyżej limitu."""
+    if naglowek is None:
+        return 411, 0
+    if not (naglowek.isascii() and naglowek.isdigit()):
+        return 400, 0
+    dlugosc = int(naglowek)
+    if dlugosc > MAKS_TRESC:
+        return 413, dlugosc
+
+    return None, dlugosc
+
+
+def sprawdz_konfiguracje(
+    wymagaj_podpisu: str | None, klucz_publiczny: str | None, cert: str | None, klucz_tls: str | None
+) -> None:
+    """Przy `CNC_WYMAGAJ_PODPISU=1` brak (też pusty) klucza publicznego, certyfikatu lub klucza TLS to błąd.
+
+    Połówkowo ustawiona para cert/klucz też jest błędem, bo inaczej obrabiarka po cichu przeszłaby na zwykły HTTP.
+    """
+    if wymagaj_podpisu != "1":
+        return
+    brakuje = [
+        nazwa
+        for nazwa, wartosc in (
+            ("GCODE_KLUCZ_PUBLICZNY", klucz_publiczny),
+            ("HTTP_TLS_CERT", cert),
+            ("HTTP_TLS_KEY", klucz_tls),
+        )
+        if not wartosc
+    ]
+    if brakuje:
+        raise ValueError(f"CNC_WYMAGAJ_PODPISU=1, a brakuje zmiennych: {', '.join(brakuje)}")
 
 
 def na_komende(_klient, _userdata, wiadomosc) -> None:
@@ -154,11 +253,33 @@ def na_komende(_klient, _userdata, wiadomosc) -> None:
             MASZYNA.indeks, MASZYNA.pracuje = 0, True
 
 
+def utworz_serwer(port: int, cert: str | None = None, klucz_tls: str | None = None) -> SerwerHttp:
+    """Serwer HTTP na `port`; przy podanym certyfikacie i kluczu po TLS (min. 1.2)."""
+    serwer = SerwerHttp(("0.0.0.0", port), Http)
+    if cert and klucz_tls:
+        kontekst = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        kontekst.minimum_version = ssl.TLSVersion.TLSv1_2
+        kontekst.load_cert_chain(cert, klucz_tls)
+        # Uścisk dłoni robi wątek obsługi (Http.setup), więc klient, który nic nie wysyła, nie blokuje accept.
+        serwer.socket = kontekst.wrap_socket(serwer.socket, server_side=True, do_handshake_on_connect=False)
+
+    return serwer
+
+
 def main() -> None:
+    klucz_publiczny = os.environ.get("GCODE_KLUCZ_PUBLICZNY")
+    cert, klucz_tls = os.environ.get("HTTP_TLS_CERT"), os.environ.get("HTTP_TLS_KEY")
+    try:
+        sprawdz_konfiguracje(os.environ.get("CNC_WYMAGAJ_PODPISU"), klucz_publiczny, cert, klucz_tls)
+    except ValueError as blad:
+        log(CNC_ID, "blad_konfiguracji", blad=str(blad))
+        raise SystemExit(1) from blad
     klient = klient_mqtt(CNC_ID, on_message=na_komende, subskrypcje=(f"{PREFIKS}/{CNC_ID}/komenda",))
-    serwer = ThreadingHTTPServer(("0.0.0.0", HTTP_PORT), Http)
+    if klucz_publiczny:
+        Http.klucz = podpis.wczytaj_publiczny(Path(klucz_publiczny))
+    serwer = utworz_serwer(HTTP_PORT, cert, klucz_tls)
     threading.Thread(target=serwer.serve_forever, daemon=True).start()
-    log(CNC_ID, "start", http_port=HTTP_PORT)
+    log(CNC_ID, "start", http_port=HTTP_PORT, tls=bool(cert and klucz_tls), podpis=Http.klucz is not None)
     dt, licznik, przeciazenie = 0.1, 0, False
     while True:
         MASZYNA.krok(dt)
@@ -166,6 +287,7 @@ def main() -> None:
         if licznik % 10 == 0:
             stan = MASZYNA.stan()
             klient.publish(f"{PREFIKS}/{CNC_ID}/telemetria", json.dumps(stan), qos=0)
+            zdrowie.zglos(klient.is_connected())
             if stan["prad_A"] > PRAD_PRZECIAZENIE and not przeciazenie:
                 log(CNC_ID, "przeciazenie_wrzeciona", prad_A=stan["prad_A"], program=stan["program"])
             przeciazenie = stan["prad_A"] > PRAD_PRZECIAZENIE

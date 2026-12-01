@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Bramka IDMZ A15",
     "disabled": false,
-    "info": "Czyta lokalny broker A14, wybiera dane i publikuje do chmury A09 (T12)."
+    "info": "Czyta broker A18 w IDMZ (dane wypychane z A14), wybiera dane i publikuje do chmury A09 (T12, T31)."
   },
   {
     "id": "tls_ca",
@@ -21,10 +21,10 @@
     "alpnprotocol": ""
   },
   {
-    "id": "br_a14",
+    "id": "br_idmz",
     "type": "mqtt-broker",
-    "name": "A14 lokalny",
-    "broker": "10.10.30.14",
+    "name": "A18 IDMZ",
+    "broker": "10.10.35.14",
     "port": "8883",
     "clientid": "bramka-a15",
     "autoConnect": true,
@@ -86,7 +86,7 @@
     "topic": "wood-tech/hala1/+/telemetria",
     "qos": "1",
     "datatype": "json",
-    "broker": "br_a14",
+    "broker": "br_idmz",
     "nl": false,
     "rap": true,
     "rh": 0,
@@ -107,7 +107,7 @@
     "topic": "wood-tech/hala1/odpylanie/stan",
     "qos": "1",
     "datatype": "json",
-    "broker": "br_a14",
+    "broker": "br_idmz",
     "nl": false,
     "rap": true,
     "rh": 0,

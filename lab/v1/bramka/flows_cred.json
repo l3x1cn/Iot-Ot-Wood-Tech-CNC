@@ -1,5 +1,5 @@
 {
-  "br_a14": {
+  "br_idmz": {
     "user": "${MQTT_USER}",
     "password": "${MQTT_PASSWORD}"
   },

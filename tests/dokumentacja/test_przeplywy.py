@@ -9,11 +9,11 @@ z evidence/etap-1-2/v0-polaczenia.txt (wynik `make v0-przeplywy`). Pilnuje, żeb
 
 import importlib.util
 import re
-from pathlib import Path
 
 import pytest
 
-KORZEN = Path(__file__).resolve().parents[2]
+from pomocnicze.markdown import KORZEN, diagram, lista, strony, tabela
+
 INWENTARZ = KORZEN / "docs/architektura/inwentaryzacja-aktywow.md"
 DFD = KORZEN / "docs/architektura/przeplywy-danych.md"
 POLACZENIA = KORZEN / "evidence/etap-1-2/v0-polaczenia.txt"
@@ -22,31 +22,18 @@ NAT = "A07"  # router: po stronie internetu połączenia mają jego adres
 KOLUMNY = ["ID", "Skąd → dokąd", "Inicjator", "Protokół i port", "Dane", "Szyfrowanie", "Uwierzytelnienie", "Granice"]
 
 
-def tabela(plik: Path, naglowek: str) -> list[dict[str, str]]:
-    """Wiersze pierwszej tabeli Markdown pod nagłówkiem `## <naglowek>`."""
-    tekst = plik.read_text(encoding="utf-8")
-    sekcja = tekst.split(f"\n## {naglowek}\n", 1)[1].split("\n## ", 1)[0]
-    linie = [linia for linia in sekcja.splitlines() if linia.startswith("|")]
-    kolumny = [k.strip() for k in linie[0].strip("|").split("|")]
-    return [dict(zip(kolumny, (k.strip() for k in linia.strip("|").split("|")))) for linia in linie[2:]]
-
-
-def lista(tekst: str) -> set[str]:
-    return {i.strip() for i in tekst.split(",")}
-
-
-AKTYWA = {a["ID"]: a for a in tabela(INWENTARZ, "Tabela aktywów")}
+AKTYWA = {a["ID"]: a for a in tabela(INWENTARZ, "## Tabela aktywów")}
 ADRESY = {adres: i for i, a in AKTYWA.items() for adres in lista(a["Adres v0"]) if re.fullmatch(r"[\d.]+", adres)}
-ENCJE = {e["ID"] for e in tabela(DFD, "Encje zewnętrzne")}
-GRANICE = {g["ID"] for g in tabela(DFD, "Granice zaufania")}
-PRZEPLYWY = tabela(DFD, "Tabela przepływów")
+ENCJE = {e["ID"] for e in tabela(DFD, "## Encje zewnętrzne")}
+GRANICE = {g["ID"] for g in tabela(DFD, "## Granice zaufania")}
+PRZEPLYWY = tabela(DFD, "## Tabela przepływów")
 Z_LABU = [p for p in PRZEPLYWY if not p["ID"].endswith("*")]
-DIAGRAM = DFD.read_text(encoding="utf-8").split("```mermaid\n", 1)[1].split("```", 1)[0]
+DIAGRAM = diagram(DFD)
 
 
-def strony(przeplyw: dict[str, str]) -> set[str]:
-    skad, dokad = przeplyw["Skąd → dokąd"].split("→")
-    return lista(skad) | lista(dokad)
+def elementy(przeplyw: dict[str, str]) -> set[str]:
+    skad, dokad = strony(przeplyw["Skąd → dokąd"])
+    return set(skad) | set(dokad)
 
 
 def nagrane() -> list[tuple[str, str, str, int]]:
@@ -61,7 +48,7 @@ def nagrane() -> list[tuple[str, str, str, int]]:
 
 
 def pasuje(przeplyw: dict[str, str], proto: str, inicjator: str, serwer: str, port: int) -> bool:
-    if f"{port}/{proto}" not in przeplyw["Protokół i port"] or serwer not in strony(przeplyw):
+    if f"{port}/{proto}" not in przeplyw["Protokół i port"] or serwer not in elementy(przeplyw):
         return False
     if inicjator == NAT:  # połączenie po NAT: inicjator jest w zakładzie, przepływ przechodzi przez GZ1
         return "GZ1" in przeplyw["Granice"]
@@ -80,11 +67,19 @@ def test_identyfikatory_sa_unikalne():
 
 @pytest.mark.parametrize("przeplyw", PRZEPLYWY, ids=lambda p: p["ID"])
 def test_przeplyw_laczy_znane_elementy_i_jest_na_diagramie(przeplyw):
-    assert strony(przeplyw) <= AKTYWA.keys() | ENCJE
-    assert lista(przeplyw["Inicjator"]) <= strony(przeplyw)
-    assert przeplyw["Granice"] == "—" or lista(przeplyw["Granice"]) <= GRANICE
+    skad, dokad = strony(przeplyw["Skąd → dokąd"])
+    assert skad
+    assert dokad
+    assert elementy(przeplyw) <= AKTYWA.keys() | ENCJE
+    inicjatorzy = lista(przeplyw["Inicjator"])
+    assert inicjatorzy
+    assert set(inicjatorzy) <= elementy(przeplyw)
+    if przeplyw["Granice"] != "—":
+        granice = lista(przeplyw["Granice"])
+        assert granice
+        assert set(granice) <= GRANICE
     assert f'"{przeplyw["ID"].rstrip(" *")} ' in DIAGRAM
-    for element in strony(przeplyw):
+    for element in elementy(przeplyw):
         assert re.search(rf"\b{element}\b", DIAGRAM), f"{element} nie ma na diagramie"
 
 

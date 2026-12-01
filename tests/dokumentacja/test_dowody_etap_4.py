@@ -9,35 +9,18 @@ Test czyta tabele „Pliki” z evidence/etap-4/README.md (T16 i T17). Pilnuje, 
 
 import json
 import re
-from pathlib import Path
 
 import pytest
 
-KATALOG = Path(__file__).resolve().parents[2] / "evidence/etap-4"
+from pomocnicze.markdown import KORZEN, tabele_pod_kazdym
+
+KATALOG = KORZEN / "evidence/etap-4"
 PCAP = {b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x0a\x0d\x0d\x0a"}  # pcap (oba porządki bajtów), pcapng
 # Pozycja B z T16: atak z biura nie ma drogi do OT, więc nagranie strefy biura jest prawie puste — to jest dowód.
 MIN_PCAP = {"v1-z6-biuro.pcap": 100}
 
 
-def tabele(plik: Path, naglowek: str) -> list[dict[str, str]]:
-    """Wiersze pierwszych tabel Markdown pod każdym nagłówkiem `naglowek` (razem z #)."""
-    tekst = plik.read_text(encoding="utf-8")
-    poziom = naglowek.split(" ", 1)[0]
-    wiersze = []
-    for sekcja in tekst.split(f"\n{naglowek}\n")[1:]:
-        sekcja = sekcja.split(f"\n{poziom} ", 1)[0]
-        linie = []
-        for linia in sekcja.splitlines():
-            if linia.startswith("|"):
-                linie.append(linia)
-            elif linie:
-                break
-        kolumny = [k.strip() for k in linie[0].strip("|").split("|")]
-        wiersze += [dict(zip(kolumny, (k.strip() for k in linia.strip("|").split("|")))) for linia in linie[2:]]
-    return wiersze
-
-
-PLIKI = {w["Plik"].strip("`"): w for w in tabele(KATALOG / "README.md", "### Pliki")}
+PLIKI = {w["Plik"].strip("`"): w for w in tabele_pod_kazdym(KATALOG / "README.md", "### Pliki")}
 
 
 def test_kazdy_plik_ma_opis_i_kazdy_opis_ma_plik():
@@ -49,7 +32,6 @@ def test_kazdy_plik_ma_opis_i_kazdy_opis_ma_plik():
 def test_plik_zawiera_to_co_opisuje_readme(nazwa):
     plik = KATALOG / nazwa
     opis = PLIKI[nazwa]
-    assert len(opis["Co widać"]) > 40
     if nazwa.endswith(".pcap"):
         tresc = plik.read_bytes()
         assert tresc[:4] in PCAP

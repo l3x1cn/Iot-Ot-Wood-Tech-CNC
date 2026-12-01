@@ -1,0 +1,6 @@
+# Kontekst obrazu sim to katalog główny repo: do budowania trafia tylko to, czego potrzebuje Dockerfile.
+*
+!pyproject.toml
+!uv.lock
+!lab/obrazy/sim/wtsim
+**/__pycache__

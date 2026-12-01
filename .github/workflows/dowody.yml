@@ -1,0 +1,47 @@
+# Dowody (T33): ręczne uruchomienie eksperymentów i analiz na runnerze (lab wymaga demona Dockera).
+# Wynik (katalog evidence/) trafia do artefaktu `dowody-<cel>`; przeglądamy go i commitujemy w PR.
+# workflow_dispatch działa dopiero po merge na main (workflow musi być na gałęzi domyślnej):
+#   gh workflow run dowody.yml -f cel=t16
+name: Dowody
+
+on:
+  workflow_dispatch:
+    inputs:
+      cel:
+        description: "Cel make do uruchomienia"
+        type: choice
+        options: [t16, t17, v0-analiza, v1-analiza]
+        default: t16
+
+permissions:
+  contents: read
+
+env:
+  # = min_version z mise.toml: zmieniaj razem.
+  CI_MISE_VERSION: "2026.11.9"
+
+jobs:
+  dowody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      WT_CACHE: gha
+      CEL: ${{ inputs.cel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        with:
+          version: ${{ env.CI_MISE_VERSION }}
+          install_args: python uv
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - run: make "$CEL"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dowody-${{ inputs.cel }}
+          path: evidence/
+          overwrite: true

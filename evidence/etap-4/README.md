@@ -1,5 +1,13 @@
 # Etap 4: zagrożenia i incydent
 
+> **Stan sprzed korekty T28–T33.** Dowody T16 i T17 z tego katalogu pokazują lab z commitu `2539592`: pozycja C
+> „udana”, G-code po HTTP 8080, bramka czyta lokalny broker A14. Po korekcie architektury (KO11: podpis G-code i
+> HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana, więc te pliki zostają jako migawka. **Uwaga:** na
+> obecnym commicie `make t16` i `make t17` kasują i nadpisują te pliki (skrypty piszą do tego katalogu), a testy
+> sprawozdania Etapu 4 przestaną przechodzić; do czasu T34 nie uruchamiaj ich tutaj. Odtworzenie tamtego stanu:
+> `git switch --detach 2539592 && make t17` (T16: `make t16`). Świeże dowody po korekcie powstaną w osobnym
+> podkatalogu (zadanie T34).
+
 ## T16 · Eksperyment: podmiana G-code w locie (Tampering)
 
 Dowód do zagrożenia **ZG10** z [docs/bezpieczenstwo.md](../../docs/bezpieczenstwo.md): w kanale C01
@@ -32,7 +40,7 @@ dla tego samego pliku `blat-stolu.nc`. Legalny SHA-256:
 
 Pozycja B spełnia kryterium issue #18 („w v1 atak się nie udaje”): z biura nie ma drogi do OT. Pozycja C
 pokazuje ryzyko szczątkowe: segmentacja nie chroni przed atakującym, który już jest w strefie OT, bo
-kanał C01 nadal nie ma kontroli integralności (kontrola KP01, jeszcze niewdrożona).
+kanał C01 nadal nie ma kontroli integralności (KO11 (po korekcie), wtedy jeszcze niewdrożona).
 
 ### Pliki
 
@@ -54,7 +62,7 @@ kanał C01 nadal nie ma kontroli integralności (kontrola KP01, jeszcze niewdro�
 W `v0` podmiana w locie udaje się z dowolnego miejsca płaskiej sieci. W `v1` segmentacja odcina ten atak
 od strony biura (pozycja B), ale nie usuwa przyczyny: kanał C01 wciąż jest jawny i bez podpisu, więc
 atakujący w strefie OT (pozycja C) nadal podmienia program. Zatrzyma to dopiero kontrola integralności
-G-code (KP01: podpis/HMAC stacji CAD i kanał szyfrowany). Zaobserwowany rozjazd SHA między `program_wyslany`
+G-code (w tamtym stanie KP01: podpis/HMAC stacji CAD i kanał szyfrowany; wdrożona jako KO11: podpis wydania Ed25519 i HTTPS). Zaobserwowany rozjazd SHA między `program_wyslany`
 a `program_wczytany` jest też punktem wyjścia do logów incydentu (T17).
 
 ## T17 · Logi incydentu: ślady podmiany G-code jako baza pod AI
@@ -88,6 +96,7 @@ make t17-os-czasu  # oś czasu od nowa z plików t17-* (bez labu)
 | `t17-konsola-atakujacego.txt` | konsola narzędzia AiTM z czasem UTC: start, każda podmiana, koniec (punkt odniesienia osi czasu, nie ślad po stronie ofiary) | `[podmiana]`, `F9000` |
 | `t17-os-czasu.md` | oś czasu incydentu i tabela wskaźników W1–W4 z chwilą pierwszego wystąpienia i opóźnieniem od startu ataku | `## Wskaźniki incydentu`, `## Oś czasu` |
 | `t17-zdarzenia.jsonl` | te same zdarzenia jako JSON (czas, źródło, zdarzenie, opis, wskaźnik, dane): wejście dla dashboardu T27 | `"wskaznik": "W1"`, `"wskaznik": "W4"` |
+| `macierz-zagrozen.md` | migawka macierzy zagrożeń z `docs/bezpieczenstwo.md` z dnia oddania sprawozdania Etapu 4 (stan sprzed korekty), z którą porównuje się sprawozdanie | `## Macierz zagrożeń`, `ZG10` |
 
 ### Wskaźniki incydentu
 

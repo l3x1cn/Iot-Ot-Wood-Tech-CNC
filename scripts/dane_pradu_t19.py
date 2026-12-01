@@ -19,10 +19,12 @@ Wynik jest powtarzalny (stałe ziarna), więc `make t19` daje te same pliki co w
 """
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import random
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +33,7 @@ sys.path.insert(0, str(KORZEN / "lab/obrazy/sim"))
 
 from wtsim import cnc  # noqa: E402  (ścieżka do symulatorów dopiero wyżej)
 
-PROJEKTY = KORZEN / "lab/v0/serwer/projekty"  # te same pliki serwuje serwer projektów w v0 i v1
+PROJEKTY = KORZEN / "lab/wspolne/projekty"  # te same pliki serwuje serwer projektów w v0 i v1
 DT = 0.1  # [s] krok symulacji i okres próbkowania (10 Hz)
 PROG_W4 = cnc.PRAD_PRZECIAZENIE  # 20 A: próg wskaźnika W4 z T17 (reguła progowa, punkt odniesienia dla T20)
 CISZA = (2.0, 5.0)  # [s] losowa cisza przed i po programie
@@ -56,7 +58,7 @@ class Wariant:
     """Program wykonywany w próbce: legalny plik z serwera projektów albo jego zmiana w stylu ataku T16."""
 
     nazwa: str
-    program: str  # plik w lab/v0/serwer/projekty
+    program: str  # plik w lab/wspolne/projekty
     zamiany: tuple[tuple[str, str], ...] = ()  # (szukaj, wstaw) jak `podmien_gcode.py --szukaj --wstaw`
     opis: str = ""
 
@@ -112,7 +114,15 @@ def _bez_logow(*_args, **_pola) -> None:
     """Generator nie potrzebuje logów JSON symulatora (np. `program_zakonczony`)."""
 
 
-cnc.log = _bez_logow
+@contextlib.contextmanager
+def bez_logow_symulatora() -> Iterator[None]:
+    """Wycisza `cnc.log` na czas przebiegu i przywraca go po wyjściu, więc import modułu nie zmienia symulatora."""
+    oryginal = cnc.log
+    cnc.log = _bez_logow
+    try:
+        yield
+    finally:
+        cnc.log = oryginal
 
 
 def przebieg(tekst: str, ziarno: int) -> list[dict]:
@@ -129,13 +139,14 @@ def przebieg(tekst: str, ziarno: int) -> list[dict]:
         stan["timestamp"] = len(wiersze) * round(DT * 1000)
         wiersze.append(stan)
 
-    for _ in range(przed):
-        probka()
-    maszyna.wczytaj(tekst, "generator")
-    while maszyna.pracuje:
-        probka()
-    for _ in range(po):
-        probka()
+    with bez_logow_symulatora():
+        for _ in range(przed):
+            probka()
+        maszyna.wczytaj(tekst, "generator")
+        while maszyna.pracuje:
+            probka()
+        for _ in range(po):
+            probka()
     return wiersze
 
 

@@ -1,0 +1,25 @@
+# ACL lokalnego brokera MQTT A14 (lab v1, T11). Każde urządzenie publikuje i czyta tylko swoje tematy.
+# Prefiks tematów: wood-tech/hala1 (MQTT_PREFIKS w symulatorach). allow_anonymous jest wyłączone,
+# więc bez konta i bez pasującej reguły broker odrzuca połączenie i każdą publikację/subskrypcję.
+
+# Obrabiarki: piszą własną telemetrię, czytają własne komendy (START/STOP).
+user cnc-1
+topic write wood-tech/hala1/cnc-1/telemetria
+topic read wood-tech/hala1/cnc-1/komenda
+
+user cnc-2
+topic write wood-tech/hala1/cnc-2/telemetria
+topic read wood-tech/hala1/cnc-2/komenda
+
+# PLC centralnego odpylania: pisze tylko stan odpylania.
+user plc-odpylanie
+topic write wood-tech/hala1/odpylanie/stan
+
+# Bramka Node-RED z IDMZ (A15, dochodzi w T12): TYLKO odczyt telemetrii i stanu.
+# Nie publikuje niczego i nie czyta tematów komend — po jej przejęciu atakujący dostaje sam odczyt.
+user bramka
+topic read wood-tech/hala1/+/telemetria
+topic read wood-tech/hala1/odpylanie/stan
+
+# Tematów komend (wood-tech/hala1/+/komenda) nie publikuje żadne konto w labie: START/STOP wydaje panel
+# operatora A10 (poza symulacją). Dzięki temu z przejętego biura ani z chmury nie da się wstrzyknąć komendy.

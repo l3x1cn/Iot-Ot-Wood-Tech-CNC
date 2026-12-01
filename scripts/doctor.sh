@@ -49,6 +49,11 @@ uv uv
 ruff ruff
 trivy trivy
 gitleaks gitleaks
+shellcheck shellcheck
+hadolint hadolint
+actionlint actionlint
+zizmor zizmor
+cosign cosign
 EOF
 fi
 
@@ -57,10 +62,11 @@ docker_ok=0
 if [ "$(id -u)" -eq 0 ]; then
   fail "make doctor uruchomione jako root" "uruchom bez sudo, jako zwykły użytkownik"
 elif ! command -v docker >/dev/null 2>&1; then
-  fail "brak polecenia docker" "zainstaluj Docker Engine według README (sekcja „Przygotowanie środowiska”)"
+  fail "brak polecenia docker" 'zainstaluj Docker Engine według README (sekcja „Przygotowanie środowiska”)'
 elif ! docker_out=$(docker info --format '{{.ServerVersion}} {{.MemTotal}}' 2>&1); then
   case "$docker_out" in
     *"permission denied"*)
+      # shellcheck disable=SC2016 # polecenie do wklejenia przez użytkownika: $USER ma się rozwinąć u niego, nie tu
       fail "brak dostępu do Dockera bez sudo" 'sudo usermod -aG docker "$USER", potem wyloguj się i zaloguj ponownie' ;;
     *)
       fail "Docker nie odpowiada: $(printf '%s\n' "$docker_out" | head -n 1)" "sudo systemctl start docker" ;;
@@ -82,9 +88,15 @@ if [ "$docker_ok" -eq 1 ]; then
   else
     fail "brak pluginu docker compose" "sudo apt install docker-compose-plugin (repozytorium Dockera)"
   fi
+  if buildx_out=$(docker buildx version 2>/dev/null); then
+    ok "Docker Buildx $(printf '%s' "$buildx_out" | cut -d' ' -f2)"
+  else
+    fail "brak pluginu docker buildx" "sudo apt install docker-buildx-plugin (repozytorium Dockera)"
+  fi
 else
   skip "pamięć dla Dockera (brak dostępu do Dockera)"
   skip "Docker Compose (brak dostępu do Dockera)"
+  skip "Docker Buildx (brak dostępu do Dockera)"
 fi
 
 echo "== Inne narzędzia =="
