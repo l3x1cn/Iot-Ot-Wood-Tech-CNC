@@ -110,7 +110,7 @@ services:
   # A14: lokalny broker MQTT w strefie operacji. Maszyny piszą tu telemetrię, zamiast wprost do chmury.
   # Tylko TLS na 8883 (T10), cert z własnego CA; ACL daje T11. Trasa domyślna przez fw-ot: odpowiedzi do Z1/Z2 i most C07 do A18.
   broker-lokalny:
-    image: eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: broker-lokalny
     cap_add: [NET_ADMIN]
     security_opt: ["no-new-privileges:true"]
@@ -129,7 +129,7 @@ services:
   # A18: broker MQTT w IDMZ (Z5, T31). A14 wypycha tu mostem telemetrię i stan, bramka A15 je czyta,
   # więc z IDMZ nie otwiera się żadne połączenie do OT (KO12). Trasa do Z4 tylko dla odpowiedzi A14.
   broker-idmz:
-    image: eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: broker-idmz
     cap_add: [NET_ADMIN]
     security_opt: ["no-new-privileges:true"]
@@ -203,7 +203,7 @@ services:
 
   # A04: serwer projektów. W strefie operacji razem ze stacją CAD/CAM (przepływ F04 w jednej strefie).
   serwer:
-    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
     hostname: serwer
     security_opt: ["no-new-privileges:true"]
     volumes:
@@ -239,7 +239,7 @@ services:
   # A09: broker w chmurze. W v1 tylko TLS na 8883 (T10, własny CA); jedynym klientem będzie bramka
   # Node-RED z IDMZ (T12), więc na razie czeka. Własna konfiguracja, by broker w v0 pozostał jawny (as-is).
   chmura-mqtt:
-    image: eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: chmura-mqtt
     security_opt: ["no-new-privileges:true"]
     volumes:
