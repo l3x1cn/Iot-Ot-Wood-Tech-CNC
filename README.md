@@ -46,10 +46,23 @@ make v0-mqtt         # telemetria widoczna w brokerze „w chmurze”
 make v0-down
 ```
 
+## Obrazy labu w GHCR
+
+Push na `main` i tag `v*` publikuje przetestowane obrazy `ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/{sim,router,atakujacy,bramka}` (tagi `sha-<commit>` oraz `main` albo `vX.Y.Z`) z SBOM i provenance, podpisane cosign. Lab bez budowania:
+
+```bash
+make pull WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main
+make v1-up BUDUJ=nie WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main
+cosign verify ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/sim:main \
+  --certificate-identity-regexp '^https://github\.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.+)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Jak pracujemy
 
-- Każde zadanie to issue `Txx` z milestone'em swojego etapu. Jeden issue to jeden PR: gałąź `txx-krotki-opis`, PR do `main` z `Closes #N`.
-- Przed PR: `make lint unit gitleaks trivy-config` (te same kontrole co CI). Zmiany w labie: także `make v0-up-atak test-security` (job `e2e`) oraz `make v1-up-atak test-segmentacja` (job `e2e-v1`) w CI.
+- Zadanie to issue `Txx` z formularza „Zadanie” (cel, kontekst i założenia, zakres, kryteria akceptacji ze sprawdzeniem, dowody, Definition of Done). Jeden issue to jeden PR z gałęzi `txx-krotki-opis` z `Closes #N` (szablon PR).
+- `main` chroni ruleset (`.github/rulesets/main.json`, `make gh-ruleset`): tylko przez PR, wymagany check `ci-ok`, bez force-push i usuwania.
+- Przed PR: `make lint unit gitleaks trivy-config`, przy zmianach w labie `make v0-up-atak test-v0`, `make v1-up-atak test-v1` i `make obrazy trivy-obrazy`; PR tylko z dokumentacją pomija obrazy i e2e.
 - Klucze prywatne i hasła nigdy nie trafiają do repozytorium: blokuje je hook gitleaks i job `secrets`.
 - PR kończący etap aktualizuje tabelę „Status projektu” i dodaje sprawozdanie cząstkowe według [szablonu](docs/sprawozdania/README.md).
 - Dowody (pliki pcap, logi, zrzuty ekranu) trafiają do `evidence/<etap>/` i są linkowane ze sprawozdania.

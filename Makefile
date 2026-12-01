@@ -17,23 +17,28 @@ WT_TAG ?= dev
 export WT_REJESTR WT_TAG
 BUDUJ ?= tak
 OBRAZY := sim router atakujacy bramka
+# Skrypty powłoki sprawdzane przez shellcheck (make lint).
+SKRYPTY := scripts/*.sh lab/v1/gen-secrets.sh lab/v1/certs/gen-certs.sh lab/obrazy/router/start.sh lab/obrazy/atakujacy/brama.sh lab/obrazy/bramka/start.sh
 ZBUDUJ := $(if $(filter tak,$(BUDUJ)),obrazy)
 # up czeka na healthchecki (cnc, plc, zapory); usługa bez healthchecka jest gotowa, gdy działa.
 UP := up -d --wait --wait-timeout 120
 CZAS ?= 60
 
-.PHONY: help doctor lint unit gitleaks trivy-config obrazy pull test-security test-segmentacja test-pki test-acl test-bramka \
+.PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
         v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
-	@echo "make lint          ruff check + ruff format --check"
-	@echo "make unit          testy jednostkowe"
+	@echo "make lint          ruff, shellcheck, hadolint, actionlint, zizmor"
+	@echo "make unit          testy jednostkowe i dokumentacji (pusty zbior testow to blad)"
 	@echo "make gitleaks      sekrety w calej historii HEAD"
 	@echo "make trivy-config  bramka Trivy dla Dockerfile i konfiguracji (wyniki w reports/trivy/)"
+	@echo "make trivy-obrazy  skan Trivy zbudowanych obrazow labu (najpierw make obrazy; wyniki w reports/trivy/)"
 	@echo "make obrazy        buduje obrazy labu z docker-bake.hcl (WT_REJESTR, WT_TAG)"
+	@echo "make obrazy-publikuj PUBLIKUJ_TAG=<tag> publikuje obrazy do GHCR z SBOM, provenance i podpisem cosign (robi to CI)"
+	@echo "make gh-ruleset    tworzy albo aktualizuje ruleset main z .github/rulesets/main.json (wymaga gh i praw admina)"
 	@echo "make pull          pobiera obrazy labu z rejestru (np. WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc), potem BUDUJ=nie"
 	@echo "make test-security testy bezpieczenstwa na dzialajacym labie v0 (najpierw make v0-up-atak)"
 	@echo "make test-v0       wszystkie testy na dzialajacym labie v0 (najpierw make v0-up-atak)"
@@ -72,15 +77,19 @@ help:
 doctor:
 	@bash scripts/doctor.sh
 
-# Lint i formatowanie Pythona (job lint): ruff, reguły w pyproject.toml.
+# Lint (job lint): ruff (reguły w pyproject.toml), shellcheck, hadolint (.hadolint.yaml), actionlint i zizmor.
 lint:
 	ruff check
 	ruff format --check
+	shellcheck $(SKRYPTY)
+	hadolint lab/obrazy/*/Dockerfile
+	actionlint
+	zizmor --offline .github/workflows
 
 # Testy jednostkowe (job unit). --locked: błąd, gdy uv.lock nie pasuje do pyproject.toml.
-# Kod 5 pytesta (nie znaleziono testów) nie jest błędem, dopóki repozytorium nie ma jeszcze kodu.
+# Pusty zbiór testów (kod 5 pytesta) jest błędem.
 unit:
-	uv run --locked pytest; kod=$$?; [ $$kod -eq 0 ] || [ $$kod -eq 5 ]
+	uv run --locked pytest
 
 # Sekrety w całej historii HEAD (job secrets). Ważne od Etapu 3: klucze prywatne CA i certyfikatów nie mogą trafić do repo.
 gitleaks:
@@ -92,6 +101,47 @@ trivy-config:
 	@mkdir -p reports/trivy
 	trivy config --quiet --skip-dirs .venv --ignorefile .trivyignore.yaml --format json --output reports/trivy/config.json .
 	trivy config --quiet --skip-dirs .venv --ignorefile .trivyignore.yaml --exit-code 1 --severity HIGH,CRITICAL .
+
+# Skan obrazów labu (job obrazy): pełny raport w reports/trivy/obraz-<nazwa>.json, kod 1 przy podatności
+# CRITICAL z dostępną poprawką (spoza .trivyignore.yaml). Najpierw make obrazy.
+trivy-obrazy:
+	@mkdir -p reports/trivy
+	@for obraz in $(OBRAZY); do \
+	  ref=$(WT_REJESTR)/$$obraz:$(WT_TAG); \
+	  trivy image --quiet --scanners vuln --format json --output reports/trivy/obraz-$$obraz.json "$$ref" || exit 1; \
+	  trivy image --quiet --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 \
+	    --ignorefile .trivyignore.yaml "$$ref" || exit 1; \
+	done
+
+# Publikacja obrazów (job publikacja w CI): bake --push z SBOM i provenance, alias (main albo vX.Y.Z) na ten
+# sam digest i podpis cosign keyless (OIDC GitHub Actions). Wymaga docker login do rejestru i cosign z mise.
+# PUBLIKUJ_TAG i PUBLIKUJ_ALIAS trafiają do powłoki tylko przez środowisko i są walidowane (nazwa tagu OCI).
+PUBLIKUJ_REJESTR ?= ghcr.io/l3x1cn/iot-ot-wood-tech-cnc
+export PUBLIKUJ_TAG PUBLIKUJ_ALIAS
+obrazy-publikuj:
+	@set -e; \
+	re='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$$'; \
+	test -n "$$PUBLIKUJ_TAG" || { echo "podaj PUBLIKUJ_TAG, np. make obrazy-publikuj PUBLIKUJ_TAG=sha-abc"; exit 1; }; \
+	printf '%s\n' "$$PUBLIKUJ_TAG" | grep -Eq "$$re" || { echo "niepoprawny PUBLIKUJ_TAG"; exit 1; }; \
+	if [ -n "$$PUBLIKUJ_ALIAS" ]; then \
+	  printf '%s\n' "$$PUBLIKUJ_ALIAS" | grep -Eq "$$re" || { echo "niepoprawny PUBLIKUJ_ALIAS"; exit 1; }; \
+	fi; \
+	WT_REJESTR=$(PUBLIKUJ_REJESTR) WT_TAG="$$PUBLIKUJ_TAG" WT_ATTEST=tak docker buildx bake --push; \
+	for obraz in $(OBRAZY); do \
+	  ref=$(PUBLIKUJ_REJESTR)/$$obraz; \
+	  digest=$$(docker buildx imagetools inspect "$$ref:$$PUBLIKUJ_TAG" --format '{{.Manifest.Digest}}'); \
+	  test -n "$$digest" || { echo "brak digestu $$ref:$$PUBLIKUJ_TAG"; exit 1; }; \
+	  if [ -n "$$PUBLIKUJ_ALIAS" ]; then docker buildx imagetools create --tag "$$ref:$$PUBLIKUJ_ALIAS" "$$ref@$$digest" || exit 1; fi; \
+	  cosign sign --yes "$$ref@$$digest" || exit 1; \
+	done
+
+# Ruleset gałęzi main (.github/rulesets/main.json): tworzy albo aktualizuje przez gh (wymaga praw admina).
+GH_REPO ?= l3x1cn/Iot-Ot-Wood-Tech-CNC
+gh-ruleset:
+	@id=$$(gh api repos/$(GH_REPO)/rulesets --jq '.[] | select(.name == "main") | .id') || exit 1; \
+	if [ -n "$$id" ]; then gh api --method PUT repos/$(GH_REPO)/rulesets/$$id --input .github/rulesets/main.json >/dev/null || exit 1; \
+	else gh api --method POST repos/$(GH_REPO)/rulesets --input .github/rulesets/main.json >/dev/null || exit 1; fi; \
+	echo "ruleset main zastosowany w $(GH_REPO)"
 
 # Obrazy labu z docker-bake.hcl (sim, router, atakujacy, bramka) do lokalnego demona Dockera.
 obrazy:
@@ -112,37 +162,37 @@ test-v1:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m v1 -v --junitxml=reports/junit-v1.xml
 
-# Testy na działającym labie (job e2e): tests/security, marker security; raport JUnit w reports/.
+# Testy na działającym labie (podzbiór make test-v0): tests/security, marker security; raport JUnit w reports/.
 test-security:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m security -v --junitxml=reports/junit-security.xml
 
-# Testy segmentacji labu v1 (job e2e-v1): tests/security, marker segmentacja; najpierw make v1-up-atak.
+# Testy segmentacji labu v1 (podzbiór make test-v1): tests/security, marker segmentacja; najpierw make v1-up-atak.
 test-segmentacja:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m segmentacja -v --junitxml=reports/junit-segmentacja.xml
 
-# Testy TLS/PKI labu v1 (job e2e-v1): tests/security, marker pki; najpierw make v1-up-atak.
+# Testy TLS/PKI labu v1 (podzbiór make test-v1): tests/security, marker pki; najpierw make v1-up-atak.
 test-pki:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m pki -v --junitxml=reports/junit-pki.xml
 
-# Testy kont i ACL MQTT labu v1 (job e2e-v1): tests/security, marker acl; najpierw make v1-up-atak.
+# Testy kont i ACL MQTT labu v1 (podzbiór make test-v1): tests/security, marker acl; najpierw make v1-up-atak.
 test-acl:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m acl -v --junitxml=reports/junit-acl.xml
 
-# Testy bramki Node-RED do chmury labu v1 (job e2e-v1): tests/security, marker bramka; najpierw make v1-up-atak.
+# Testy bramki Node-RED do chmury labu v1 (podzbiór make test-v1): tests/security, marker bramka; najpierw make v1-up-atak.
 test-bramka:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m bramka -v --junitxml=reports/junit-bramka.xml
 
-# Eksperyment T16: podmiana G-code w locie udana w labie v0 (job e2e); najpierw make v0-up-atak.
+# Eksperyment T16: podmiana G-code w locie udana w labie v0 (podzbiór make test-v0); najpierw make v0-up-atak.
 test-tampering:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m "tampering and v0" -v --junitxml=reports/junit-tampering.xml
 
-# Eksperyment T16: ten sam atak z biura i z wnętrza Z1 nieudany w labie v1 (job e2e-v1); najpierw make v1-up-atak.
+# Eksperyment T16: ten sam atak z biura i z wnętrza Z1 nieudany w labie v1 (podzbiór make test-v1); najpierw make v1-up-atak.
 test-tampering-v1:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m "tampering and v1" -v --junitxml=reports/junit-tampering-v1.xml

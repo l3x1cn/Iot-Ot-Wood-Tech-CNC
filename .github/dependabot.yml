@@ -1,7 +1,7 @@
-# Dependabot (T01, wzorem secure-k8s-aiops): co tydzień akcje GitHub, zależności Pythona (uv.lock)
-# i obrazy bazowe w lab/obrazy (T02). Cooldown 7 dni: nowe wydanie trafia do PR po tygodniu.
+# Dependabot (T01, wzorem secure-k8s-aiops): co tydzień akcje GitHub, zależności Pythona (uv.lock),
+# obrazy bazowe w lab/obrazy (T02) i obrazy z plików compose labu (mosquitto, nginx). Cooldown 7 dni:
+# nowe wydanie trafia do PR po tygodniu.
 # Narzędzi z mise.toml Dependabot nie obsługuje: podbijamy je ręcznie PR-em.
-# Uwaga: lab/obrazy/sim/requirements.txt trzymamy w zgodzie z pyproject.toml ręcznie.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -21,7 +21,22 @@ updates:
       - "/lab/obrazy/sim"
       - "/lab/obrazy/router"
       - "/lab/obrazy/atakujacy"
+      - "/lab/obrazy/bramka"
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      obrazy-bazowe:
+        patterns: ["*"]
+  - package-ecosystem: docker-compose
+    directories:
+      - "/lab/v0"
+      - "/lab/v1"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      obrazy-compose:
+        patterns: ["*"]

@@ -1,0 +1,9 @@
+# hadolint (make lint). Wyjątki z uzasadnieniem:
+# DL3008/DL3018: nie przypinamy wersji pakietów apt/apk; obraz bazowy jest przypięty digestem, a pakiety
+#   z repozytoriów dystrybucji odświeża przebudowa po podbiciu digestu (Dependabot).
+# DL3002: ostatni USER root w obrazie bramki; start.sh ustawia trasy i od razu przechodzi na node-red.
+failure-threshold: warning
+ignored:
+  - DL3008
+  - DL3018
+  - DL3002

@@ -1091,7 +1091,7 @@ concurrency:
 make pull WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main
 make v1-up BUDUJ=nie WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main
 cosign verify ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/sim:main \
-  --certificate-identity-regexp '^https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/' \
+  --certificate-identity-regexp '^https://github\.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.+)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

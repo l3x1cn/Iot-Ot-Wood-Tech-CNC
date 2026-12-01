@@ -167,4 +167,4 @@ docker compose -f "$COMPOSE" --profile atak down
 echo
 echo "=== Podsumowanie (konsola-t16.txt) ==="
 grep WYNIK "$KONSOLA" 2>/dev/null || grep -h "WYNIK" "$OUT"/*.txt 2>/dev/null || true
-ls -l "$OUT" | grep -v ' t17-'
+find "$OUT" -mindepth 1 -maxdepth 1 ! -name 't17-*' -exec ls -ld {} +

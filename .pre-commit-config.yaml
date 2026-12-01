@@ -1,4 +1,4 @@
-# Hooki pre-commit (T01, wzorem secure-k8s-aiops T14). Instalacja raz po klonie: `uvx pre-commit@4.7.0 install` (README).
+# Hooki pre-commit (T01, wzorem secure-k8s-aiops T14; T33: ruff). Instalacja raz po klonie: `uvx pre-commit@4.7.0 install` (README).
 # gitleaks skanuje zmiany w indeksie (--staged) i przy znalezisku przerywa commit; całą historię HEAD
 # skanuje job CI `secrets` (make gitleaks). Ten sam gitleaks co w make i CI: wersja z mise.toml przez
 # `mise exec`, więc commit wymaga mise w PATH (bez niego hook kończy się błędem i commit nie powstaje).
@@ -16,3 +16,13 @@ repos:
         language: unsupported
         # gitleaks git przyjmuje najwyżej jedną ścieżkę repozytorium, nie listę plików.
         pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: mise exec -- ruff check --force-exclude
+        language: unsupported
+        types: [python]
+      - id: ruff-format
+        name: ruff format --check
+        entry: mise exec -- ruff format --check --force-exclude
+        language: unsupported
+        types: [python]

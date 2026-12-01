@@ -34,9 +34,11 @@ biuro() {
   for a in "$@"; do
     if [[ $a =~ ^[A-Za-z0-9_./:=@-]+$ ]]; then slowa+=("$a"); else slowa+=("'$a'"); fi
   done
-  echo "biuro-pc\$ ${slowa[*]}" >>"$KONSOLA"
-  "${BIURO[@]}" "$@" >>"$KONSOLA" 2>&1
-  echo >>"$KONSOLA"
+  {
+    echo "biuro-pc\$ ${slowa[*]}"
+    "${BIURO[@]}" "$@" 2>&1
+    echo
+  } >>"$KONSOLA"
 }
 
 # Czeka do podanej sekundy od startu labu.
