@@ -4,6 +4,7 @@ Test czyta tabele z docs/architektura/strefy-i-conduity.md, inwentaryzacja-aktyw
 Pilnuje kryteriów akceptacji T05:
 - każdy przepływ z DFD ma kanały w conduitach, odbywa się w jednej strefie albo jest celowo zablokowany,
 - biuro (L4) nie ma kanału ani wspólnej zapory ze strefami OT (L0–L3), a z internetu nie otwiera się żadne połączenie,
+- z IDMZ (Z5) nie otwiera się żadne połączenie do OT (KO12),
 oraz spójności tabel: każde aktywo jest w dokładnie jednej strefie, kanał łączy strefy swojego conduitu,
 a zapora conduitu ma interfejsy w obu strefach.
 """
@@ -139,6 +140,14 @@ def test_zadna_zapora_nie_laczy_biura_z_ot():
 def test_z_internetu_nie_otwiera_sie_zadne_polaczenie():
     for kanal, k in KANALY.items():
         assert all(poziom(STREFA[e]) != "L5" for e in lista(k["Inicjator"])), kanal
+
+
+def test_z_idmz_nie_otwiera_sie_polaczenie_do_ot() -> None:
+    """Kanał między Z5 a strefą OT ma inicjatora po stronie OT (KO12)."""
+    for kanal, k in KANALY.items():
+        strefy = strefy_kanalu(k)
+        if "Z5" in strefy and any(poziom(s) in POZIOMY_OT for s in strefy):
+            assert all(STREFA[e] != "Z5" for e in lista(k["Inicjator"])), f"{kanal}: z IDMZ do OT inicjuje Z5"
 
 
 def test_nowe_przeplywy_maja_kanaly():

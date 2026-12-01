@@ -5,7 +5,8 @@ Test czyta tabele z docs/bezpieczenstwo.md oraz z dokumentów architektury (T03�
 - kategorie STRIDE pasują do typu elementu (STRIDE-per-element),
 - każda technika ATT&CK for ICS z macierzy jest w tabeli technik, a tabela nie ma technik nieużytych,
 - każde zagrożenie ma kontrolę wdrożoną w v1, a kontrola wskazuje istniejące pliki labu i istniejące testy,
-- ryzyko w v1 inne niż niskie ma wskazane dalsze zadanie, a podmiana G-code w kanale C01 jest w macierzy,
+- ryzyko w v1 inne niż niskie ma wskazane dalsze zadanie,
+- podmiana G-code (C01, D1, podszycie się pod CAD) ma kontrolę integralności KO11,
 oraz zgodności podsumowania z macierzą.
 """
 
@@ -120,11 +121,17 @@ def test_kazda_kontrola_jest_uzyta():
     assert planowane == PLANOWANE.keys()
 
 
-def test_podmiana_gcode_w_c01_jest_w_macierzy():
-    """G-code idzie kanałem C01 (przepływ F05): zagrożenie Tampering istnieje i ma techniki ATT&CK for ICS."""
-    gcode = [z for z in MACIERZ if lista(z["Element"]) == ["F05"] and z["STRIDE"] == "T"]
-    assert gcode, "brak zagrożenia Tampering dla F05"
-    assert all({"T0830", "T0843"} <= set(lista(z["ATT&CK for ICS"])) for z in gcode)
+def zagrozenia_elementu(elementy: list[str], stride: str) -> list[dict[str, str]]:
+    return [z for z in MACIERZ if lista(z["Element"]) == elementy and z["STRIDE"] == stride]
+
+
+def test_podmiana_gcode_ma_kontrole_integralnosci() -> None:
+    """G-code idzie kanałem C01 (F05), leży na serwerze (D1) i może pochodzić od podszywającego się (A01, A02)."""
+    for elementy, stride in ((["F05"], "T"), (["D1"], "T"), (["A01", "A02"], "S")):
+        zagrozenia = zagrozenia_elementu(elementy, stride)
+        assert zagrozenia, f"brak zagrożenia {stride} dla {elementy}"
+        assert all("KO11" in lista(z["Kontrole v1"]) for z in zagrozenia), f"{elementy}: brak KO11"
+    assert all({"T0830", "T0843"} <= set(lista(z["ATT&CK for ICS"])) for z in zagrozenia_elementu(["F05"], "T"))
 
 
 def test_podsumowanie_zgadza_sie_z_macierza():

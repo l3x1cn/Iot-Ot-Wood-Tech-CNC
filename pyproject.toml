@@ -19,11 +19,11 @@ package = false
 dev = ["pytest>=9.1.1", "pytest-timeout>=2.4.0", "pyyaml>=6.0.4"]
 
 [tool.pytest.ini_options]
-# `make unit` (job unit w CI): testy jednostkowe symulatorów, skryptów analizy i spójności dokumentacji z labem,
-# bez Dockera.
+# `make unit` (job unit w CI): testy jednostkowe symulatorów, skryptów analizy, spójności dokumentacji z labem
+# i generatora PKI (tests/pki, wymaga openssl), bez Dockera.
 # Testy na działającym labie są w tests/security (marker security, `make test-security`), poza testpaths.
 # --strict-markers: literówka w markerze to błąd zbierania.
-testpaths = ["lab/obrazy/sim/tests", "tests/dokumentacja", "tests/skrypty"]
+testpaths = ["lab/obrazy/sim/tests", "tests/dokumentacja", "tests/skrypty", "tests/pki"]
 pythonpath = ["lab/obrazy/sim", "scripts", "tests"]
 # Ratunek przed zawieszeniem testu na labie (sondy sieciowe, docker compose exec).
 timeout = 300
