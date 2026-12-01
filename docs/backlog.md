@@ -48,6 +48,20 @@ STRIDE, MITRE ATT&CK for ICS, kontrolowany eksperyment. Oddanie: macierz zagroż
 | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) Logi incydentu | Obserwowalne ślady incydentu jako baza pod AI. | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18) | zamknięte |
 | [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20) Sprawozdanie Etapu 4 | Sprawozdanie cząstkowe Etapu 4 dla prowadzącego. | [T15](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/17), [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18), [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) | zamknięte |
 
+## Korekta architektury i CI/CD
+
+Poprawki błędnych założeń z przeglądu: izolacja labu, PKI, KP01, C07, testy i CI/CD.
+
+| Zadanie | Cel | Zależy od | Stan |
+|---|---|---|---|
+| [T28](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/60) Izolacja labu od hosta i platforma labu | Lab nie ma dostępu do hosta ani do internetu, także po zmianie trasy w kontenerze z `NET_ADMIN`; gotowość labu wynika z healthchecków, a obrazy powstają jednym poleceniem z przypiętych źródeł. | — | zamknięte |
+| [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) PKI labu zgodne z RFC 5280 | Certyfikaty labu `v1` przechodzą ścisłą weryfikację Pythona 3.13 (RFC 5280), a klucz CA czyta tylko właściciel. | — | zamknięte |
+| [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62) KP01: podpis programów G-code i HTTPS na F04 i C01 | Obrabiarka wykonuje tylko program podpisany przy wydaniu, a G-code jest szyfrowany w drodze serwer → CAD → CNC (kontrola integralności KP01 wdrożona jako KO11). | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | zamknięte |
+| [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63) C07 jako push: broker A18 w IDMZ, bramka bez roota | Żadne połączenie nie jest otwierane ze strefy IDMZ do OT: A14 wypycha dane do brokera A18 w IDMZ, skąd czyta je bramka; bramka działa bez roota. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | zamknięte |
+| [T32](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/64) Architektura testów: spójność lab ↔ dokumentacja, testy bez fałszywych zaliczeń | Testy wiążą konfigurację labu z dokumentacją i nie przechodzą fałszywie. | — | zamknięte |
+| [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) CI/CD: bramki jakości, ruleset, obrazy w GHCR | Te same bramki jakości lokalnie i w CI, chroniony `main`, publikowane i podpisane obrazy. | [T28](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/60) | zamknięte |
+| [T34](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/66) Dowody Etapu 4 po korekcie (KO11, KO12) | Świeże dowody T16 i T17 po korekcie architektury w `evidence/etap-4/po-korekcie/`: pozycja C eksperymentu nieudana, w logach obrabiarki `program_odrzucony`. | [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62), [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
+
 ## Etap 5 · Edge AI
 
 Dane prądu wrzeciona, model TinyML w Edge Impulse, kwantyzacja, alarm lokalny na ESP32. Oddanie: metryki DR, FPR, opóźnienie.
@@ -55,9 +69,9 @@ Dane prądu wrzeciona, model TinyML w Edge Impulse, kwantyzacja, alarm lokalny n
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
 | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) Dane prądu wrzeciona | Zbiory treningowy (tylko praca normalna) i testowy (normalna i anomalie) do Edge Impulse. | [T02](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/4) | zamknięte |
-| [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) Model TinyML w Edge Impulse | Model detekcji anomalii prądowych, kwantyzacja int8, metryki. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) | zamknięte |
-| [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) ESP32 w QEMU | Firmware z modelem na emulowanym ESP32 z lokalnym alarmem bez chmury. | [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) | do zrobienia |
-| [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) Sprawozdanie Etapu 5 | Sprawozdanie cząstkowe Etapu 5 dla prowadzącego. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21), [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
+| [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) Model TinyML w Edge Impulse | Model detekcji anomalii prądu w int8 z metrykami DR, FPR i opóźnienia detekcji. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21) | zamknięte |
+| [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) ESP32 w QEMU | Firmware z modelem na emulowanym ESP32 podnosi lokalny alarm bez chmury. | [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22) | do zrobienia |
+| [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) Sprawozdanie Etapu 5 | Sprawozdanie cząstkowe Etapu 5 według szablonu. | [T19](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/21), [T20](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/22), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
 
 ## Obrona
 
@@ -65,8 +79,8 @@ Sprawozdanie końcowe, ograniczenia rozwiązania, demo.
 
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
-| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie złożone ze sprawozdań cząstkowych. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | do zrobienia |
-| [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Kolejność pokazu na obronie i polecenia do uruchomienia. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) | do zrobienia |
+| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | do zrobienia |
+| [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Powtarzalny pokaz na obronie na wcześniej przetestowanych obrazach. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
 
 ## Rozszerzenia
 
@@ -74,6 +88,8 @@ Zadania rozszerzone podwyższające ocenę.
 
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
-| [T25](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/27) mTLS | Wzajemne uwierzytelnianie certyfikatami wszystkich klientów MQTT. | [T10](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/12) | do zrobienia |
-| [T26](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/28) Drugi scenariusz ataku: wyłączenie odpylania | Fałszywa komenda wyłączenia odpylania (Unauthorized Command Message). | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18) | do zrobienia |
-| [T27](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/29) Dashboard bezpieczeństwa | Zdarzenia z brokera, zapór i detektora w jednym widoku. | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19) | do zrobienia |
+| [T25](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/27) mTLS | Klienci MQTT uwierzytelniają się certyfikatami zamiast haseł. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | do zrobienia |
+| [T26](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/28) Drugi scenariusz ataku: wyłączenie odpylania | Eksperyment: czy fałszywa komenda wyłączenia odpylania przechodzi w `v0` i `v1` (KP05). | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18), [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) | do zrobienia |
+| [T27](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/29) Dashboard bezpieczeństwa | Zdarzenia z brokerów, zapór, obrabiarek i detektora w jednym widoku. | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
+| [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) Symulator panelu HMI A10 w strefie Z3 | Legalna ścieżka sterowania (N01, C05) istnieje w `v1` i ma testy pozytywne obok negatywnych. | [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63) | do zrobienia |
+| [T36](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/68) Mikrosegmentacja strefy Z1 (KP06) | Przejęta obrabiarka nie dociera do usług drugiej obrabiarki w strefie Z1 (kontrola KP06). Zamknięte bez wdrożenia w labie: ryzyko rezydualne i rekomendacja produkcyjna w docs/bezpieczenstwo.md (PR #70). | [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62) | zamknięte |
