@@ -17,7 +17,6 @@ Uruchomienie: make v1-up-atak, potem make test-v1.
 """
 
 import contextlib
-import re
 import subprocess
 import time
 import uuid
@@ -25,6 +24,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import yaml
 
 from pomocnicze.lab import KORZEN, Lab, czekaj_az, polacz_mqtt
 
@@ -167,12 +167,12 @@ def test_odczyt_tylko_wlasnych_tematow(v1: Lab, konto_mqtt: Callable[[str], tupl
 
 
 def obraz_mosquitto() -> str:
-    """Przypięty obraz mosquitto labu (ten sam co w lab/v1/gen-secrets.sh i compose)."""
-    tresc = (KORZEN / "lab/v1/gen-secrets.sh").read_text(encoding="utf-8")
-    dopasowanie = re.search(r'^OBRAZ="([^"]+)"', tresc, re.MULTILINE)
-    assert dopasowanie, "lab/v1/gen-secrets.sh nie ma przypiętego obrazu OBRAZ"
+    """Obraz mosquitto labu v1 z compose (usługa broker-lokalny): ten sam, który wdraża lab."""
+    compose = yaml.safe_load((KORZEN / "lab/v1/compose.yaml").read_text(encoding="utf-8"))
+    obraz = compose["services"]["broker-lokalny"]["image"]
+    assert isinstance(obraz, str), "usługa broker-lokalny w lab/v1/compose.yaml nie ma obrazu"
 
-    return dopasowanie.group(1)
+    return obraz
 
 
 def docker(*argumenty: str, timeout: int = 60, sprawdz: bool = True) -> subprocess.CompletedProcess[str]:

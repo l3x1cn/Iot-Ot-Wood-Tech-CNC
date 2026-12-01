@@ -50,6 +50,9 @@ def sekcja(tekst: str, naglowek: str) -> str:
     return sekcje[0]
 
 
+SEPARATOR = re.compile(r"^:?-+:?$")
+
+
 def _komorki(wiersz: str) -> list[str]:
     return [k.strip() for k in wiersz.strip().strip("|").split("|")]
 
@@ -57,8 +60,8 @@ def _komorki(wiersz: str) -> list[str]:
 def tabele(tekst: str) -> list[list[dict[str, str]]]:
     """Każda tabela z tekstu jako lista wierszy (nazwa kolumny → komórka); kolumny z pierwszego wiersza.
 
-    Grupę wierszy `|` kończy każdy inny wiersz, także ogrodzenie bloku kodu. Wiersz z inną liczbą komórek
-    niż kolumn to `ValueError`.
+    Grupę wierszy `|` kończy każdy inny wiersz, także ogrodzenie bloku kodu. Drugi wiersz grupy musi być
+    separatorem (`|---|:--:|`), a wiersz z inną liczbą komórek niż kolumn to `ValueError`.
     """
     grupy: list[list[str]] = []
     biezaca: list[str] = []
@@ -71,6 +74,8 @@ def tabele(tekst: str) -> list[list[dict[str, str]]]:
     wynik = []
     for grupa in grupy:
         kolumny = _komorki(grupa[0])
+        if len(grupa) < 2 or not all(SEPARATOR.match(k) for k in _komorki(grupa[1])):
+            raise ValueError(f"tabela {grupa[0]!r}: drugi wiersz nie jest separatorem kolumn (np. |---|---|)")
         wiersze = []
         for wiersz in grupa[2:]:
             komorki = _komorki(wiersz)

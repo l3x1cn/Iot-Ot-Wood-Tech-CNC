@@ -9,6 +9,11 @@
 # Hasła i pliki haseł zostają lokalnie i NIE trafiają do repo: katalog lab/v1/secrets/ oraz pliki *.env
 # są w .gitignore, a bramka `make gitleaks` tego pilnuje. Pliki ACL nie zawierają haseł, więc są w repo.
 #
+# Prawa: katalog secrets ma 700, a accounts.env (hasła wszystkich kont, do niczego niemontowany) 600, żeby inni
+# użytkownicy maszyny nie czytali haseł. Pliki montowane do kontenerów (passwd, idmz_passwd, chmura_passwd,
+# most-a14.conf) mają 644: demon Dockera (root) montuje je bez przechodzenia przez katalog hosta, a proces
+# brokera czyta plik z własnym UID. <konto>.env czyta po stronie hosta docker compose (env_file).
+#
 # Uruchomienie: make v1-passwd  (albo bezpośrednio: bash lab/v1/gen-secrets.sh [--force]).
 # Bez --force skrypt nic nie robi, jeśli wszystkie pliki już istnieją (idempotentny, bezpieczny w CI).
 set -euo pipefail
@@ -20,16 +25,24 @@ OBRAZ="eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19d
 KONTA="cnc-1 cnc-2 plc-odpylanie most-a14 bramka chmura-monitor"
 PLIKI="accounts.env passwd idmz_passwd chmura_passwd most-a14.conf"
 
+# Kompletność: pliki zbiorcze oraz <konto>.env (wymaga ich compose; brak jednego = generowanie od nowa).
 wszystkie=tak
 for plik in $PLIKI; do
   [[ -f "$SEC/$plik" ]] || wszystkie=nie
 done
+for konto in $KONTA; do
+  [[ -f "$SEC/$konto.env" ]] || wszystkie=nie
+done
 if [[ "${1:-}" != "--force" && "$wszystkie" == "tak" ]]; then
+  # Prawa także dla katalogu utworzonego starszą wersją skryptu.
+  chmod 700 "$SEC"
+  chmod 600 "$SEC/accounts.env"
   echo "konta MQTT już są ($SEC); aby wygenerować od nowa: bash lab/v1/gen-secrets.sh --force"
   exit 0
 fi
 
 mkdir -p "$SEC"
+chmod 700 "$SEC"
 for plik in $PLIKI; do rm -f "${SEC:?}/$plik"; done
 for konto in $KONTA; do rm -f "${SEC:?}/$konto.env"; done
 
@@ -81,4 +94,5 @@ topic # in 0 kwarantanna/ ""
 EOF
 
 chmod 644 "$SEC"/*.env "$SEC/most-a14.conf"
+chmod 600 "$SEC/accounts.env"
 echo "gotowe: konta i hasła MQTT w $SEC (passwd, idmz_passwd, chmura_passwd, most-a14.conf, <konto>.env)"

@@ -27,6 +27,20 @@ def test_zla_liczba_komorek_daje_czytelny_blad() -> None:
         tabele(tekst)
 
 
+@pytest.mark.parametrize(
+    "tekst",
+    ["| a | b |\n| 1 | 2 |\n| 3 | 4 |\n", "| a | b |\n", "| a | b |\n|---|--x|\n| 1 | 2 |\n"],
+    ids=["bez_separatora", "sam_naglowek", "zly_separator"],
+)
+def test_brak_separatora_daje_czytelny_blad(tekst: str) -> None:
+    with pytest.raises(ValueError, match="nie jest separatorem"):
+        tabele(tekst)
+
+
+def test_separator_z_wyrownaniem_jest_poprawny() -> None:
+    assert tabele("| a | b |\n|:---|---:|\n| 1 | 2 |\n") == [[{"a": "1", "b": "2"}]]
+
+
 def test_naglowek_w_bloku_kodu_nie_konczy_sekcji() -> None:
     tekst = "## A\n\ntekst\n```text\n## B\n```\nkoniec\n## C\ninne\n"
     assert sekcja(tekst, "## A") == "\ntekst\n```text\n## B\n```\nkoniec"

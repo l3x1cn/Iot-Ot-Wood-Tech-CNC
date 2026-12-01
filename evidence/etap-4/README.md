@@ -2,9 +2,11 @@
 
 > **Stan sprzed korekty T28–T33.** Dowody T16 i T17 z tego katalogu pokazują lab z commitu `2539592`: pozycja C
 > „udana”, G-code po HTTP 8080, bramka czyta lokalny broker A14. Po korekcie architektury (KO11: podpis G-code i
-> HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana, więc te pliki zostają jako migawka i nie są
-> nadpisywane. Odtworzenie tamtego stanu: `git switch --detach 2539592 && make t17` (T16: `make t16`). Świeże
-> dowody po korekcie powstaną w osobnym podkatalogu (zadanie T34).
+> HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana, więc te pliki zostają jako migawka. **Uwaga:** na
+> obecnym commicie `make t16` i `make t17` kasują i nadpisują te pliki (skrypty piszą do tego katalogu), a testy
+> sprawozdania Etapu 4 przestaną przechodzić; do czasu T34 nie uruchamiaj ich tutaj. Odtworzenie tamtego stanu:
+> `git switch --detach 2539592 && make t17` (T16: `make t16`). Świeże dowody po korekcie powstaną w osobnym
+> podkatalogu (zadanie T34).
 
 ## T16 · Eksperyment: podmiana G-code w locie (Tampering)
 
@@ -60,7 +62,7 @@ kanał C01 nadal nie ma kontroli integralności (KO11 (po korekcie), wtedy jeszc
 W `v0` podmiana w locie udaje się z dowolnego miejsca płaskiej sieci. W `v1` segmentacja odcina ten atak
 od strony biura (pozycja B), ale nie usuwa przyczyny: kanał C01 wciąż jest jawny i bez podpisu, więc
 atakujący w strefie OT (pozycja C) nadal podmienia program. Zatrzyma to dopiero kontrola integralności
-G-code (KO11 (po korekcie): podpis/HMAC stacji CAD i kanał szyfrowany). Zaobserwowany rozjazd SHA między `program_wyslany`
+G-code (w tamtym stanie KP01: podpis/HMAC stacji CAD i kanał szyfrowany; wdrożona jako KO11: podpis wydania Ed25519 i HTTPS). Zaobserwowany rozjazd SHA między `program_wyslany`
 a `program_wczytany` jest też punktem wyjścia do logów incydentu (T17).
 
 ## T17 · Logi incydentu: ślady podmiany G-code jako baza pod AI

@@ -112,7 +112,7 @@ Sześciokąt to zapora, a etykieta linii to conduity, które przechodzą przez d
 | fw-it | Z8 (203.0.113.2), Z6 (10.10.40.254), Z7 (10.10.45.254), Z5 (10.10.35.254) | NAT do internetu; kanały K6–K9 |
 | fw-ot | Z5 (10.10.35.253), Z4 (10.10.30.254), Z3 (10.10.20.254), Z1 (10.10.11.254), Z2 (10.10.12.254) | kanały K1–K5, bez NAT |
 
-Obie zapory działają w rodzinie `inet` (IPv4 i IPv6) z polityką drop w łańcuchach `input` i `forward`. Przepuszczają ruch powrotny (`ct state established,related`) i kanały z tabeli niżej, a resztę liczą (`counter`) i odrzucają; zapis odrzuceń do logu daje T17, bo reguła `log` w przestrzeni nazw kontenera bez `nf_log_all_netns` nic nie zapisuje. Zapór nie da się zarządzać z sieci: w labie zmiany robimy przez `docker exec`. Bramka A15 ma trasę domyślną przez fw-it; broker A18 ma trasę do strefy operacji przez fw-ot tylko dla odpowiedzi na połączenia A14. Hosty w strefach OT mają trasę domyślną przez swój interfejs fw-ot.
+Obie zapory działają w rodzinie `inet` (IPv4 i IPv6) z polityką drop w łańcuchach `input` i `forward`. Przepuszczają ruch powrotny (`ct state established,related`) i kanały z tabeli niżej, a resztę liczą (`counter`) i odrzucają; zapis odrzuceń do logu nie jest wdrożony (reguła `log` w przestrzeni nazw kontenera bez `nf_log_all_netns` nic nie zapisuje), więc w labie są tylko liczniki. Zapór nie da się zarządzać z sieci: w labie zmiany robimy przez `docker exec`. Bramka A15 ma trasę domyślną przez fw-it; broker A18 ma trasę do strefy operacji przez fw-ot tylko dla odpowiedzi na połączenia A14. Hosty w strefach OT mają trasę domyślną przez swój interfejs fw-ot.
 
 ## Conduity
 

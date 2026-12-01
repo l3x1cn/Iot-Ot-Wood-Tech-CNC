@@ -3,12 +3,14 @@
 import datetime
 import functools
 import hashlib
+import http.client
 import ipaddress
 import json
 import socket
 import ssl
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from http.server import HTTPServer, SimpleHTTPRequestHandler
@@ -21,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.x509.oid import NameOID
 
-from wtsim import cad, cnc, wspolne
+from wtsim import cad, cnc
 from wtsim.cnc import Http, Maszyna, SerwerHttp, utworz_serwer
 from wtsim.podpis import podpisz
 
@@ -53,10 +55,8 @@ def klucz() -> Ed25519PrivateKey:
 
 
 @pytest.fixture(autouse=True)
-def maszyna_i_log(monkeypatch: pytest.MonkeyPatch) -> None:
+def swieza_maszyna(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cnc, "MASZYNA", Maszyna())
-    # scripts/dane_pradu_t19.py wycisza cnc.log przy imporcie (testy skryptów w tym samym procesie).
-    monkeypatch.setattr(cnc, "log", wspolne.log)
 
 
 @pytest.fixture
@@ -271,3 +271,129 @@ def test_cad_zglasza_blad_wysylki_przy_zlym_podpisie(
     assert "blad_wysylki" in zdarzenia
     assert "program_wyslany" not in zdarzenia
     assert cnc.MASZYNA.nazwa is None
+
+
+def zadanie_bez_tresci(adres: str, naglowki: dict[str, str]) -> tuple[int, dict]:
+    """POST /program tylko z nagłówkami (bez ciała): serwer musi odpowiedzieć, nie czekając na treść."""
+    sklad = urllib.parse.urlsplit(adres)
+    polaczenie = http.client.HTTPConnection(sklad.hostname, sklad.port, timeout=5)
+    try:
+        polaczenie.putrequest("POST", sklad.path)
+        for nazwa, wartosc in {"X-Program": NAZWA, **naglowki}.items():
+            polaczenie.putheader(nazwa, wartosc)
+        polaczenie.endheaders()
+        odpowiedz = polaczenie.getresponse()
+
+        return odpowiedz.status, json.loads(odpowiedz.read())
+    finally:
+        polaczenie.close()
+
+
+@pytest.mark.parametrize(
+    ("naglowki", "kod"),
+    [
+        ({}, 411),
+        ({"Content-Length": "abc"}, 400),
+        ({"Content-Length": "-1"}, 400),
+        ({"Content-Length": "1_0"}, 400),
+        ({"Content-Length": "1.5"}, 400),
+        ({"Content-Length": ""}, 400),
+        ({"Content-Length": str(cnc.MAKS_TRESC + 1)}, 413),
+        ({"Content-Length": "99999999999999999999"}, 413),
+    ],
+    ids=["brak", "nie_liczba", "ujemna", "podkreslnik", "ulamek", "pusta", "powyzej_limitu", "ogromna"],
+)
+def test_nieprawidlowa_dlugosc_tresci_jest_odrzucana_przed_odczytem(
+    uruchom: Uruchom, naglowki: dict[str, str], kod: int
+) -> None:
+    adres = uruchom(None)
+
+    status, odpowiedz = zadanie_bez_tresci(adres, naglowki)
+
+    assert status == kod
+    assert odpowiedz == {"blad": "content_length"}
+    assert cnc.MASZYNA.nazwa is None
+
+
+@pytest.mark.parametrize(
+    ("naglowek", "oczekiwane"),
+    [
+        (None, (411, 0)),
+        ("0", (None, 0)),
+        ("35", (None, 35)),
+        (str(cnc.MAKS_TRESC), (None, cnc.MAKS_TRESC)),
+        (str(cnc.MAKS_TRESC + 1), (413, cnc.MAKS_TRESC + 1)),
+        ("-5", (400, 0)),
+        ("0x10", (400, 0)),
+        (" 5", (400, 0)),
+        ("٣", (400, 0)),  # cyfra arabsko-indyjska: isdigit() prawdziwe, ale nagłówek HTTP jest ASCII
+    ],
+    ids=["brak", "zero", "typowa", "dokladnie_limit", "limit_plus_1", "ujemna", "hex", "spacja", "nie_ascii"],
+)
+def test_ocena_dlugosci_tresci(naglowek: str | None, oczekiwane: tuple[int | None, int]) -> None:
+    assert cnc.ocen_dlugosc(naglowek) == oczekiwane
+
+
+def test_tresc_o_dokladnie_limicie_jest_czytana(uruchom: Uruchom) -> None:
+    adres = uruchom(None)
+    tresc = b"G0 X1\n".ljust(cnc.MAKS_TRESC, b" ")
+
+    kod, odpowiedz = wyslij(adres, tresc)
+
+    assert len(tresc) == cnc.MAKS_TRESC
+    assert kod == 200
+    assert odpowiedz["nazwa"] == NAZWA
+
+
+@pytest.mark.parametrize(
+    ("wymagaj", "klucz_publiczny", "cert", "klucz_tls"),
+    [
+        ("1", "/certs/gcode.pub", "/certs/cnc.crt", "/certs/cnc.key"),
+        (None, None, None, None),
+        ("", None, None, None),
+        ("0", "", "/certs/cnc.crt", None),
+    ],
+    ids=["komplet", "tryb_v0", "puste_wymaganie", "wymaganie_wylaczone"],
+)
+def test_konfiguracja_dozwolona(
+    wymagaj: str | None, klucz_publiczny: str | None, cert: str | None, klucz_tls: str | None
+) -> None:
+    cnc.sprawdz_konfiguracje(wymagaj, klucz_publiczny, cert, klucz_tls)
+
+
+@pytest.mark.parametrize(
+    ("klucz_publiczny", "cert", "klucz_tls", "brakuje"),
+    [
+        (None, "/c.crt", "/c.key", ["GCODE_KLUCZ_PUBLICZNY"]),
+        ("", "/c.crt", "/c.key", ["GCODE_KLUCZ_PUBLICZNY"]),
+        ("/k.pub", None, "/c.key", ["HTTP_TLS_CERT"]),
+        ("/k.pub", "/c.crt", None, ["HTTP_TLS_KEY"]),
+        ("/k.pub", "/c.crt", "", ["HTTP_TLS_KEY"]),
+        ("/k.pub", "", "", ["HTTP_TLS_CERT", "HTTP_TLS_KEY"]),
+        (None, None, None, ["GCODE_KLUCZ_PUBLICZNY", "HTTP_TLS_CERT", "HTTP_TLS_KEY"]),
+    ],
+    ids=["brak_klucza", "pusty_klucz", "brak_certyfikatu", "polowka_pary", "pusty_klucz_tls", "puste_tls", "nic"],
+)
+def test_konfiguracja_z_wymuszonym_podpisem_wymaga_klucza_i_tls(
+    klucz_publiczny: str | None, cert: str | None, klucz_tls: str | None, brakuje: list[str]
+) -> None:
+    with pytest.raises(ValueError, match="CNC_WYMAGAJ_PODPISU=1") as blad:
+        cnc.sprawdz_konfiguracje("1", klucz_publiczny, cert, klucz_tls)
+
+    assert str(blad.value).endswith(", ".join(brakuje))
+
+
+def test_main_konczy_sie_bledem_przy_brakujacej_konfiguracji(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CNC_WYMAGAJ_PODPISU", "1")
+    for nazwa in ("GCODE_KLUCZ_PUBLICZNY", "HTTP_TLS_CERT", "HTTP_TLS_KEY"):
+        monkeypatch.delenv(nazwa, raising=False)
+
+    with pytest.raises(SystemExit) as wyjscie:
+        cnc.main()
+
+    assert wyjscie.value.code == 1
+    bledy = [r for r in rekordy(capsys.readouterr().out) if r["zdarzenie"] == "blad_konfiguracji"]
+    assert len(bledy) == 1
+    assert "GCODE_KLUCZ_PUBLICZNY" in bledy[0]["blad"]

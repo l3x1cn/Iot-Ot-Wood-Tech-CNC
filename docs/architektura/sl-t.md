@@ -84,7 +84,7 @@ W `v0` cały zakład to jedna strefa bez kontroli, więc osiągnięty poziom (SL
 | FR3 | 0: brak kontroli integralności | TLS na MQTT (T10), podpis wydania G-code i HTTPS na F04 i C01 (T30) | powtórzenie legalnego, podpisanego programu z wnętrza strefy (brak powiązania z maszyną) |
 | FR4 | 0: wszystko jawnym tekstem | TLS na MQTT (T10), HTTPS na F04 i C01 (T30), serwer projektów dostępny tylko w Z4 (T09) | projekty i G-code bez szyfrowania w spoczynku na A04 i A05 |
 | FR5 | 0: jedna płaska sieć | strefy i zapory z polityką drop (T09), bramka w IDMZ (T12) | ruch wewnątrz strefy nie jest filtrowany |
-| FR6 | 0: brak logów bezpieczeństwa | logi odrzuconych pakietów na zaporach (T09), logi incydentu (T17), dashboard (T27) | brak stałego monitoringu i reagowania w labie |
+| FR6 | 0: brak logów bezpieczeństwa | liczniki odrzuconych pakietów na zaporach (T09), logi incydentu (T17), dashboard (T27) | brak zapisu odrzuceń do logu, stałego monitoringu i reagowania w labie |
 | FR7 | 1: limity pamięci i restart kontenerów | lokalny broker i alarm na ESP32 działają bez chmury (T10, T21) | odporność na DoS z wnętrza strefy nie jest celem labu |
 
 ## Co z tego wynika

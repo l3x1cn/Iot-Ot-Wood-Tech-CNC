@@ -33,9 +33,9 @@ Wymagania: Debian z Docker Engine z pluginami compose i buildx (użytkownik w gr
 
 ```bash
 mise install                  # narzędzia w wersjach z mise.toml
-make doctor                   # narzędzia, Docker bez sudo, compose, pamięć
+make doctor                   # narzędzia, Docker bez sudo, compose, buildx, pamięć
 uv sync                       # Python 3.13 i zależności w .venv
-uvx pre-commit@4.7.0 install  # hook gitleaks przed commitem, raz po klonie
+uvx pre-commit@4.7.0 install  # hooki gitleaks i ruff (check, format --check) przed commitem, raz po klonie
 ```
 
 ## Szybki start
@@ -49,7 +49,7 @@ make v0-down
 
 ## Obrazy labu w GHCR
 
-Push na `main` i tag `v*` publikuje przetestowane obrazy `ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/{sim,router,atakujacy,bramka}` (tagi `sha-<commit>` oraz `main` albo `vX.Y.Z`) z SBOM i provenance, podpisane cosign. Lab bez budowania:
+Push na `main` i tag `v*` publikuje obrazy `ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/{sim,router,atakujacy,bramka}` (tagi `sha-<commit>` oraz `main` albo `vX.Y.Z`) z SBOM i provenance, podpisane cosign bez kluczy (keyless, tożsamość workflow GitHub). Obrazy pochodzą z commita, który przeszedł CI: job publikacji startuje dopiero po zaliczeniu testów i skanów, ale buduje obrazy od nowa z tych samych źródeł (ze wspólnym cache'em warstw), a nie wypycha tych, które testował job `obrazy`. Lab bez budowania:
 
 ```bash
 make pull WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main
@@ -58,6 +58,8 @@ cosign verify ghcr.io/l3x1cn/iot-ot-wood-tech-cnc/sim:main \
   --certificate-identity-regexp '^https://github\.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.+)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+Weryfikacja przyjmuje tylko podpis złożony przez workflow `ci.yml` z `main` albo z tagu `v*` tego repozytorium; obraz podpisany z innej gałęzi, workflow albo forka nie przejdzie.
 
 ## Jak pracujemy
 

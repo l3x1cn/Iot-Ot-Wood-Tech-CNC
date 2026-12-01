@@ -17,5 +17,5 @@ vulnerabilities:
       cross-spawn (zależność Node-RED w obrazie bramki, poprawka 7.1.0 i 6.0.7 jeszcze nie w obrazie
       bazowym nodered/node-red:4.1.18-22): wstrzyknięcie poleceń dotyczy tylko plików wsadowych (.bat, .cmd)
       uruchamianych w systemie Windows. Bramka działa na Linuksie (Alpine), więc podatność nie ma tu
-      zastosowania. Przegląd: po podbiciu digestu obrazu bazowego, najpóźniej 2026-12-31.
+      zastosowania. Przegląd: po podbiciu digestu obrazu bazowego, najpóźniej 2026-12-31 (zadanie przeglądu: issue #74).
     expired_at: 2026-12-31

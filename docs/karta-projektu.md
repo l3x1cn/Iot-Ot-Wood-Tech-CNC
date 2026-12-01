@@ -41,5 +41,5 @@ Wszystko działa w symulacji, w Docker Compose na jednej maszynie wirtualnej (De
 | # | Ryzyko | Ograniczenie |
 |---|---|---|
 | 1 | Lab nie mieści się w 8 GB RAM | lekkie obrazy (Alpine, Python slim), limity pamięci w Compose; cel: `v1` poniżej ok. 4 GB |
-| 2 | Atak w labie wycieka poza sieci Dockera | mosty sieci labu bez adresu hosta (`com.docker.network.bridge.inhibit_ipv4`): kontenery, także z `NET_ADMIN`, nie dochodzą do hosta ani do internetu; ruch między strefami tylko przez kontenery zapór; testy z markerem `izolacja` (`make test-v0`, `make test-v1`) |
+| 2 | Atak w labie wycieka poza sieci Dockera | mosty sieci labu bez adresu hosta (`com.docker.network.bridge.inhibit_ipv4`): kontenery, także z `NET_ADMIN`, nie dochodzą do hosta ani do internetu; ruch między strefami tylko przez kontenery zapór; testy z markerem `izolacja` (`make test-v0`, `make test-v1`). Zastrzeżenie: izolację sprawdzono tylko dla IPv4; IPv6 link-local na mostach hosta nie jest wykluczony (zalecenie: `net.ipv6.conf.<most>.disable_ipv6=1` na hoście), konfiguracji labu nie zmieniamy |
 | 3 | Emulacja ESP32 w QEMU nie obsłuży modelu | mały model (int8), w razie problemów firmware na emulatorze z ograniczonym zestawem peryferiów |

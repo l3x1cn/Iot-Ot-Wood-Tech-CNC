@@ -19,10 +19,12 @@ Wynik jest powtarzalny (stałe ziarna), więc `make t19` daje te same pliki co w
 """
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import random
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,7 +114,15 @@ def _bez_logow(*_args, **_pola) -> None:
     """Generator nie potrzebuje logów JSON symulatora (np. `program_zakonczony`)."""
 
 
-cnc.log = _bez_logow
+@contextlib.contextmanager
+def bez_logow_symulatora() -> Iterator[None]:
+    """Wycisza `cnc.log` na czas przebiegu i przywraca go po wyjściu, więc import modułu nie zmienia symulatora."""
+    oryginal = cnc.log
+    cnc.log = _bez_logow
+    try:
+        yield
+    finally:
+        cnc.log = oryginal
 
 
 def przebieg(tekst: str, ziarno: int) -> list[dict]:
@@ -129,13 +139,14 @@ def przebieg(tekst: str, ziarno: int) -> list[dict]:
         stan["timestamp"] = len(wiersze) * round(DT * 1000)
         wiersze.append(stan)
 
-    for _ in range(przed):
-        probka()
-    maszyna.wczytaj(tekst, "generator")
-    while maszyna.pracuje:
-        probka()
-    for _ in range(po):
-        probka()
+    with bez_logow_symulatora():
+        for _ in range(przed):
+            probka()
+        maszyna.wczytaj(tekst, "generator")
+        while maszyna.pracuje:
+            probka()
+        for _ in range(po):
+            probka()
     return wiersze
 
 

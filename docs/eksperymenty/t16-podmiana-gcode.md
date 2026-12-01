@@ -39,6 +39,10 @@ Lab stawia i nagrywa skrypt [`scripts/eksperyment_t16.sh`](../../scripts/ekspery
 | B | `v1` strefy | `biuro-pc` 10.10.40.66 (biuro, Z6) | CAD 10.10.30.41 ↔ cnc-1 10.10.11.11 | podmiana **nieudana** |
 | C | `v1` strefy | `atakujacy-z1` 10.10.11.66 (komórka CNC, Z1) | fw-ot 10.10.11.254 ↔ cnc-1 10.10.11.11 | podmiana **nieudana** (KO11) |
 
+> **Migawka dowodów.** Wynik pozycji C w tabeli powyżej to stan po korekcie (KO11). Dowody w `evidence/etap-4/`
+> pokazują stan sprzed korekty (commit `2539592`), w którym pozycja C była **udana** (HTTP 8080, bez podpisu);
+> odświeżenie dowodów to zadanie T34.
+
 ### Pozycja A — v0, atak z biura (udany)
 
 W płaskiej sieci `v0` biuro jest w tej samej podsieci co stacja CAD i obrabiarki. Zatrucie ARP ustawia
@@ -76,8 +80,15 @@ lab świadomie nie wdraża; w produkcji zaleca się izolację portów (KP06, dec
 
 ```bash
 make v0-down v1-down
-make t16                 # pełny eksperyment, dowody w evidence/etap-4/
+make t16                 # pełny eksperyment; UWAGA: nadpisuje migawkę dowodów w evidence/etap-4/ (patrz niżej)
 # albo same testy na żywym labie:
 make v0-up-atak && make test-tampering      # pozycja A (udana)
 make v1-up-atak && make test-tampering-v1   # pozycje B i C (nieudane)
 ```
+
+> **Uwaga: `make t16` kasuje i nadpisuje migawkę dowodów.** Skrypt `eksperyment_t16.sh` zapisuje do
+> `evidence/etap-4/` i najpierw usuwa pliki T16 (`zrzut-t16-*.txt`, `konsola-t16.txt`, `logi-*.txt`,
+> `zapory-v1.txt`, nagrania `.pcap`). Katalog jest zamrożoną migawką sprzed korekty (commit `2539592`),
+> którą cytuje [sprawozdanie Etapu 4](../sprawozdania/etap-4.md), a odświeżenie dowodów to zadanie T34.
+> Do tego czasu nie uruchamiaj `make t16` w obecnym commicie ani na gałęzi roboczej bez kopii katalogu;
+> odtworzenie dawnego stanu: `git switch --detach 2539592 && make t16`.

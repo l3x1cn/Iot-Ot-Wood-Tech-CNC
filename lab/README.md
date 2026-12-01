@@ -1,6 +1,6 @@
 # Lab Wood-Tech CNC
 
-Symulowana fabryka w Docker Compose. Wszystkie urządzenia, router i „chmura” to kontenery. Mosty sieci labu nie mają adresu hosta (`inhibit_ipv4`), więc lab nie ma wyjścia do hosta ani do prawdziwego internetu, nawet gdy kontener zmieni sobie trasę.
+Symulowana fabryka w Docker Compose. Wszystkie urządzenia, router i „chmura” to kontenery. Mosty sieci labu nie mają adresu hosta (`inhibit_ipv4`), więc lab nie ma wyjścia do hosta ani do prawdziwego internetu, nawet gdy kontener zmieni sobie trasę. Izolację sprawdzono tylko dla IPv4: IPv6 link-local na mostach hosta nie jest wykluczony, więc na hoście zalecamy `net.ipv6.conf.<most>.disable_ipv6=1` dla mostów labu (`wt0-*`, `wt1-*`).
 
 ## Wymagania (Debian)
 
@@ -97,7 +97,7 @@ make v1-logs        # logi symulatorów (JSON)
 make test-segmentacja  # testy: dozwolone kanały działają, z biura nie ma drogi do OT (najpierw v1-up-atak)
 make test-bramka       # testy: bramka Node-RED filtruje telemetrię do chmury (najpierw v1-up-atak)
 make v1-down
-make v1-analiza        # ten sam scenariusz ataku z biura co v0-analiza, nagrania stref i zrzuty (evidence/etap-3/)
+make v1-analiza        # ten sam scenariusz ataku z biura co v0-analiza, nagrania stref i zrzuty (evidence/etap-3/); UWAGA: kasuje i nadpisuje migawkę dowodów Etapu 3 do czasu T34
 ```
 
 v1 realizuje model stref i conduitów z [`docs/architektura/strefy-i-conduity.md`](../docs/architektura/strefy-i-conduity.md) (T05).
@@ -169,8 +169,13 @@ obrabiarka wykonuje zmieniony program, a jej log `program_wczytany` ma inny SHA-
 ```bash
 make v0-up-atak && make test-tampering      # v0: podmiana z biura udana
 make v1-up-atak && make test-tampering-v1   # v1: ten sam atak z biura i z wnętrza Z1 nieudany
-make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), dowody w evidence/etap-4/
+make v0-down v1-down && make t16             # pełny eksperyment (3 pozycje), dowody w evidence/etap-4/; UWAGA: kasuje i nadpisuje migawkę dowodów do czasu T34
 ```
+
+> **Uwaga:** `make t16` (skrypt `eksperyment_t16.sh`) najpierw usuwa pliki T16 z `evidence/etap-4/`, a potem zapisuje
+> je od nowa. Ten katalog to zamrożona migawka sprzed korekty (commit `2539592`), którą cytuje sprawozdanie Etapu 4.
+> Na obecnym commicie `make t16` daje wynik po korekcie (pozycja C nieudana) i psuje testy sprawozdania; do
+> czasu T34 uruchamiaj go tylko w osobnym worktree albo na kopii katalogu.
 
 W `v1` z biura (Z6) atak nie przechodzi dzięki segmentacji. Z przejętego urządzenia w strefie komórki
 (`atakujacy-z1` w Z1) też nie przechodzi: C01 idzie po HTTPS, a obrabiarka odrzuca program bez poprawnego
@@ -190,6 +195,9 @@ W1–W4 i telemetrię z etykietą `normalny`/`atak` pod AI w Etapie 5. Opis:
 > HTTP 8080, bramka czyta A14). Po korekcie (KO11: podpis i HTTPS, KO12: C07 jako push) podmiana z wnętrza Z1
 > jest nieudana, więc `make t17` odtwarza incydent sprzed KO11 tylko w tamtym commicie:
 > `git switch --detach 2539592 && make t17`. Dowody w `evidence/etap-4/` są migawką; ich odświeżenie to T34.
+>
+> **Uwaga:** `make t17` też kasuje `evidence/etap-4/t17-*` przed zapisem. Na obecnym commicie nie odtworzy
+> incydentu, a nadpisze migawkę, którą cytuje sprawozdanie Etapu 4 (odświeżenie: T34).
 
 ```bash
 make v1-down && make t17   # ok. 6 min, wynik w evidence/etap-4/t17-*

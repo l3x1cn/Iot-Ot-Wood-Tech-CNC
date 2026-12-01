@@ -16,7 +16,12 @@ WT_REJESTR ?= wood-tech
 WT_TAG ?= dev
 export WT_REJESTR WT_TAG
 BUDUJ ?= tak
-OBRAZY := sim router atakujacy bramka
+# Lista obrazów = cele grupy `default` z docker-bake.hcl (jedno źródło prawdy: nowy cel bake trafia do skanu,
+# publikacji i podpisu bez zmiany Makefile). Wyciągana tekstowo, więc działa bez Dockera.
+OBRAZY := $(shell sed -n '/^group "default"/,/^}/{/targets/p;}' docker-bake.hcl | grep -Eo '"[a-z0-9-]+"' | tr -d '"')
+ifeq ($(strip $(OBRAZY)),)
+$(error nie znaleziono celów grupy default w docker-bake.hcl)
+endif
 # Skrypty powłoki sprawdzane przez shellcheck (make lint).
 SKRYPTY := scripts/*.sh lab/v1/gen-secrets.sh lab/v1/certs/gen-certs.sh lab/obrazy/router/start.sh lab/obrazy/atakujacy/brama.sh lab/obrazy/bramka/start.sh
 ZBUDUJ := $(if $(filter tak,$(BUDUJ)),obrazy)
@@ -38,7 +43,7 @@ help:
 	@echo "make trivy-obrazy  skan Trivy zbudowanych obrazow labu (najpierw make obrazy; wyniki w reports/trivy/)"
 	@echo "make obrazy        buduje obrazy labu z docker-bake.hcl (WT_REJESTR, WT_TAG)"
 	@echo "make obrazy-publikuj PUBLIKUJ_TAG=<tag> publikuje obrazy do GHCR z SBOM, provenance i podpisem cosign (robi to CI)"
-	@echo "make gh-ruleset    tworzy albo aktualizuje ruleset main z .github/rulesets/main.json (wymaga gh i praw admina)"
+	@echo "make gh-ruleset    tworzy albo aktualizuje rulesety z .github/rulesets/ (main i tagi v*; wymaga gh i praw admina)"
 	@echo "make pull          pobiera obrazy labu z rejestru (np. WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc), potem BUDUJ=nie"
 	@echo "make test-security testy bezpieczenstwa na dzialajacym labie v0 (najpierw make v0-up-atak)"
 	@echo "make test-v0       wszystkie testy na dzialajacym labie v0 (najpierw make v0-up-atak)"
@@ -78,13 +83,15 @@ doctor:
 	@bash scripts/doctor.sh
 
 # Lint (job lint): ruff (reguły w pyproject.toml), shellcheck, hadolint (.hadolint.yaml), actionlint i zizmor.
+# Lokalnie zizmor działa offline; CI uruchamia audyty online (make lint ZIZMOR_OPCJE= z GH_TOKEN).
+ZIZMOR_OPCJE ?= --offline
 lint:
 	ruff check
 	ruff format --check
 	shellcheck $(SKRYPTY)
 	hadolint lab/obrazy/*/Dockerfile
 	actionlint
-	zizmor --offline .github/workflows
+	zizmor $(ZIZMOR_OPCJE) .github/workflows
 
 # Testy jednostkowe (job unit). --locked: błąd, gdy uv.lock nie pasuje do pyproject.toml.
 # Pusty zbiór testów (kod 5 pytesta) jest błędem.
@@ -113,10 +120,16 @@ trivy-obrazy:
 	    --ignorefile .trivyignore.yaml "$$ref" || exit 1; \
 	done
 
-# Publikacja obrazów (job publikacja w CI): bake --push z SBOM i provenance, alias (main albo vX.Y.Z) na ten
-# sam digest i podpis cosign keyless (OIDC GitHub Actions). Wymaga docker login do rejestru i cosign z mise.
+# Publikacja obrazów (job publikacja w CI): bake --push z SBOM i provenance, podpis cosign keyless (OIDC GitHub
+# Actions), weryfikacja podpisów i dopiero potem alias (main albo vX.Y.Z) na ten sam digest. Wymaga docker
+# login do rejestru i cosign z mise. Istniejący tag PUBLIKUJ_TAG (sha-<commit>) nie jest nadpisywany: budowane
+# są tylko brakujące obrazy, a dla istniejących używamy ich dotychczasowego digestu.
+# Kolejność: (1) digesty wszystkich obrazów, (2) podpis wszystkich, (3) cosign verify wszystkich z tożsamością
+# jak w README, (4) aliasy. Błąd na dowolnym kroku przerywa recepturę przed przesunięciem aliasów.
 # PUBLIKUJ_TAG i PUBLIKUJ_ALIAS trafiają do powłoki tylko przez środowisko i są walidowane (nazwa tagu OCI).
 PUBLIKUJ_REJESTR ?= ghcr.io/l3x1cn/iot-ot-wood-tech-cnc
+PUBLIKUJ_TOZSAMOSC := ^https://github\.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.+)$$
+PUBLIKUJ_OIDC := https://token.actions.githubusercontent.com
 export PUBLIKUJ_TAG PUBLIKUJ_ALIAS
 obrazy-publikuj:
 	@set -e; \
@@ -126,22 +139,47 @@ obrazy-publikuj:
 	if [ -n "$$PUBLIKUJ_ALIAS" ]; then \
 	  printf '%s\n' "$$PUBLIKUJ_ALIAS" | grep -Eq "$$re" || { echo "niepoprawny PUBLIKUJ_ALIAS"; exit 1; }; \
 	fi; \
-	WT_REJESTR=$(PUBLIKUJ_REJESTR) WT_TAG="$$PUBLIKUJ_TAG" WT_ATTEST=tak docker buildx bake --push; \
+	brak=""; \
+	for obraz in $(OBRAZY); do \
+	  if docker buildx imagetools inspect "$(PUBLIKUJ_REJESTR)/$$obraz:$$PUBLIKUJ_TAG" >/dev/null 2>&1; then \
+	    echo "$$obraz:$$PUBLIKUJ_TAG już istnieje w rejestrze: nie nadpisuję"; \
+	  else brak="$$brak $$obraz"; fi; \
+	done; \
+	if [ -n "$$brak" ]; then \
+	  WT_REJESTR=$(PUBLIKUJ_REJESTR) WT_TAG="$$PUBLIKUJ_TAG" WT_ATTEST=tak docker buildx bake --push $$brak; \
+	fi; \
+	obrazy_z_digestem=""; \
 	for obraz in $(OBRAZY); do \
 	  ref=$(PUBLIKUJ_REJESTR)/$$obraz; \
 	  digest=$$(docker buildx imagetools inspect "$$ref:$$PUBLIKUJ_TAG" --format '{{.Manifest.Digest}}'); \
 	  test -n "$$digest" || { echo "brak digestu $$ref:$$PUBLIKUJ_TAG"; exit 1; }; \
-	  if [ -n "$$PUBLIKUJ_ALIAS" ]; then docker buildx imagetools create --tag "$$ref:$$PUBLIKUJ_ALIAS" "$$ref@$$digest" || exit 1; fi; \
-	  cosign sign --yes "$$ref@$$digest" || exit 1; \
-	done
+	  obrazy_z_digestem="$$obrazy_z_digestem $$ref@$$digest"; \
+	done; \
+	for ref in $$obrazy_z_digestem; do cosign sign --yes "$$ref"; done; \
+	for ref in $$obrazy_z_digestem; do \
+	  cosign verify "$$ref" --certificate-identity-regexp '$(PUBLIKUJ_TOZSAMOSC)' \
+	    --certificate-oidc-issuer $(PUBLIKUJ_OIDC) >/dev/null; \
+	done; \
+	if [ -n "$$PUBLIKUJ_ALIAS" ]; then \
+	  for ref in $$obrazy_z_digestem; do \
+	    docker buildx imagetools create --tag "$${ref%@*}:$$PUBLIKUJ_ALIAS" "$$ref"; \
+	  done; \
+	fi
 
-# Ruleset gałęzi main (.github/rulesets/main.json): tworzy albo aktualizuje przez gh (wymaga praw admina).
+# Rulesety repozytorium (.github/rulesets/*.json: main i tagi): tworzy albo aktualizuje przez gh każdy z nich,
+# nazwa z pola "name" pliku (wymaga praw admina). Ruleset tagów v* zabrania tworzenia, przesuwania i usuwania
+# tagów wszystkim poza rolą admina (bypass); tag wydania zakłada więc właściciel, a job publikacja i tak
+# publikuje tylko commit osiągalny z main.
 GH_REPO ?= l3x1cn/Iot-Ot-Wood-Tech-CNC
 gh-ruleset:
-	@id=$$(gh api repos/$(GH_REPO)/rulesets --jq '.[] | select(.name == "main") | .id') || exit 1; \
-	if [ -n "$$id" ]; then gh api --method PUT repos/$(GH_REPO)/rulesets/$$id --input .github/rulesets/main.json >/dev/null || exit 1; \
-	else gh api --method POST repos/$(GH_REPO)/rulesets --input .github/rulesets/main.json >/dev/null || exit 1; fi; \
-	echo "ruleset main zastosowany w $(GH_REPO)"
+	@set -e; \
+	for plik in .github/rulesets/*.json; do \
+	  nazwa=$$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["name"])' "$$plik"); \
+	  id=$$(gh api repos/$(GH_REPO)/rulesets --paginate --jq ".[] | select(.name == \"$$nazwa\") | .id"); \
+	  if [ -n "$$id" ]; then gh api --method PUT repos/$(GH_REPO)/rulesets/$$id --input "$$plik" >/dev/null; \
+	  else gh api --method POST repos/$(GH_REPO)/rulesets --input "$$plik" >/dev/null; fi; \
+	  echo "ruleset $$nazwa zastosowany w $(GH_REPO)"; \
+	done
 
 # Obrazy labu z docker-bake.hcl (sim, router, atakujacy, bramka) do lokalnego demona Dockera.
 obrazy:

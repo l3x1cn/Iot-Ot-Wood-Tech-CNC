@@ -245,3 +245,19 @@ def test_kanal_bez_gwiazdki_ma_regule(kanal: str) -> None:
         {int(p) for r in reguly_kanalu for p in r[4]},
     )
     assert w_labie == oczekiwane
+
+
+@pytest.mark.parametrize("wersja", ("v0", "v1"), ids=str)
+def test_przypiecie_mosquitto_w_gen_secrets_zgodne_z_compose(wersja: str) -> None:
+    """`mosquitto_passwd` z gen-secrets.sh ma ten sam obraz co brokery w compose (Dependabot podbija tylko compose)."""
+    skrypt = (KORZEN / "lab/v1/gen-secrets.sh").read_text(encoding="utf-8")
+    dopasowanie = re.search(r'^OBRAZ="([^"]+)"', skrypt, re.MULTILINE)
+    assert dopasowanie, "lab/v1/gen-secrets.sh nie ma przypiętego obrazu OBRAZ"
+    compose = yaml.safe_load((KORZEN / "lab" / wersja / "compose.yaml").read_text(encoding="utf-8"))
+    obrazy = {
+        nazwa: usluga["image"]
+        for nazwa, usluga in compose["services"].items()
+        if usluga.get("image", "").startswith("eclipse-mosquitto:")
+    }
+    assert obrazy, f"lab/{wersja}/compose.yaml nie ma usług z obrazem eclipse-mosquitto"
+    assert set(obrazy.values()) == {dopasowanie.group(1)}, f"rozjazd przypięcia mosquitto: {obrazy}"

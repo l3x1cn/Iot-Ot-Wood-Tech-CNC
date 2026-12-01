@@ -1,6 +1,6 @@
 # Etap 3: analiza ruchu
 
-Pliki z tego katalogu pokazują stan labu z dnia oddania sprawozdania Etapu 3 (commit `50e2e6b`, przed korektą architektury T28–T31). Obecny lab `v1` różni się od nich (HTTPS i podpis G-code, C07 jako push do A18), więc `make v1-analiza` daje dziś inne wyniki; dokładne odtworzenie: `git switch --detach 50e2e6b && make v1-analiza`.
+Pliki z tego katalogu pokazują stan labu z dnia oddania sprawozdania Etapu 3 (commit `80636df`, sprawozdanie T14; nagrania powstały w `78a591a`, T13; przed korektą architektury T28–T31). Obecny lab `v1` różni się od nich (HTTPS i podpis G-code, C07 jako push do A18), więc `make v1-analiza` daje dziś inne wyniki i kasuje oraz nadpisuje pliki z tego katalogu (do czasu T34 nie uruchamiaj go tutaj); odtworzenie: `git switch --detach 80636df && make v1-analiza`.
 
 ## T08 · Ruch `v0` przed zabezpieczeniem
 

@@ -119,3 +119,12 @@ def test_cnc_wymaga_tls(v1: Lab) -> None:
     )
     assert http.stdout.strip() == "000", f"jawny HTTP na 8443 dostał odpowiedź: {http.stdout!r}"
     assert http.returncode != 0, "curl po jawnym HTTP na 8443 zakończył się sukcesem"
+
+
+@pytest.mark.parametrize("cnc", ["cnc-1", "cnc-2"], ids=str)
+def test_cnc_startuje_z_wymuszonym_podpisem_i_tls(v1: Lab, cnc: str) -> None:
+    """Zdarzenie `start` obrabiarki ma `podpis: true` i `tls: true`: konfiguracja v1 nie przeszła cicho na v0."""
+    starty = rekordy(v1, cnc, "start")
+
+    assert starty, f"brak zdarzenia start w logach {cnc}"
+    assert all(s.get("podpis") is True and s.get("tls") is True for s in starty), starty

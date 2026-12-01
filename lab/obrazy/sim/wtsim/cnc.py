@@ -34,6 +34,7 @@ HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
 CZAS_RUCHU = float(os.environ.get("CZAS_RUCHU", "1.5"))
 PRAD_MAX = 30.0  # zabezpieczenie nadprądowe falownika [A]
 PRAD_PRZECIAZENIE = 20.0  # próg ostrzeżenia [A]
+MAKS_TRESC = 1_048_576  # limit ciała POST /program [B]; mem_limit kontenera to 96 MB
 
 SLOWO = re.compile(r"([GMSFXYZ])(-?\d+(?:\.\d+)?)", re.IGNORECASE)
 
@@ -152,8 +153,9 @@ class Http(BaseHTTPRequestHandler):
         if self.path != "/program":
             self._odpowiedz(404, {"blad": "nie ma"})
             return
-        dlugosc = int(self.headers.get("Content-Length", "0"))
-        surowe = self.rfile.read(dlugosc)
+        surowe = self._tresc()
+        if surowe is None:
+            return
         nazwa = self.headers.get("X-Program")
         if self.klucz is not None:
             powod = self._powod_odrzucenia(self.klucz, nazwa, surowe)
@@ -172,6 +174,15 @@ class Http(BaseHTTPRequestHandler):
         weryfikacja = {"podpis": "ok"} if self.klucz is not None else {}
         log(CNC_ID, "program_wczytany", nadawca=self.client_address[0], **wynik, **weryfikacja)
         self._odpowiedz(200, wynik)
+
+    def _tresc(self) -> bytes | None:
+        """Ciało żądania albo `None` po odpowiedzi 400/411/413; długość jest sprawdzana przed odczytem."""
+        kod, dlugosc = ocen_dlugosc(self.headers.get("Content-Length"))
+        if kod is not None:
+            self._odpowiedz(kod, {"blad": "content_length"})
+            return None
+
+        return self.rfile.read(dlugosc)
 
     def _powod_odrzucenia(self, klucz: Ed25519PublicKey, nazwa: str | None, surowe: bytes) -> str | None:
         """Powód odrzucenia programu przy wymaganym podpisie albo `None`, gdy podpis jest poprawny."""
@@ -195,6 +206,41 @@ class SerwerHttp(ThreadingHTTPServer):
     ) -> None:
         """Nieudany uścisk TLS albo zerwane połączenie to zdarzenie w logu, a nie ślad stosu."""
         log(CNC_ID, "blad_polaczenia", nadawca=client_address[0], blad=repr(sys.exc_info()[1]))
+
+
+def ocen_dlugosc(naglowek: str | None) -> tuple[int | None, int]:
+    """(kod HTTP błędu albo `None`, długość): 411 bez nagłówka, 400 gdy nie jest liczbą, 413 powyżej limitu."""
+    if naglowek is None:
+        return 411, 0
+    if not (naglowek.isascii() and naglowek.isdigit()):
+        return 400, 0
+    dlugosc = int(naglowek)
+    if dlugosc > MAKS_TRESC:
+        return 413, dlugosc
+
+    return None, dlugosc
+
+
+def sprawdz_konfiguracje(
+    wymagaj_podpisu: str | None, klucz_publiczny: str | None, cert: str | None, klucz_tls: str | None
+) -> None:
+    """Przy `CNC_WYMAGAJ_PODPISU=1` brak (też pusty) klucza publicznego, certyfikatu lub klucza TLS to błąd.
+
+    Połówkowo ustawiona para cert/klucz też jest błędem, bo inaczej obrabiarka po cichu przeszłaby na zwykły HTTP.
+    """
+    if wymagaj_podpisu != "1":
+        return
+    brakuje = [
+        nazwa
+        for nazwa, wartosc in (
+            ("GCODE_KLUCZ_PUBLICZNY", klucz_publiczny),
+            ("HTTP_TLS_CERT", cert),
+            ("HTTP_TLS_KEY", klucz_tls),
+        )
+        if not wartosc
+    ]
+    if brakuje:
+        raise ValueError(f"CNC_WYMAGAJ_PODPISU=1, a brakuje zmiennych: {', '.join(brakuje)}")
 
 
 def na_komende(_klient, _userdata, wiadomosc) -> None:
@@ -221,11 +267,16 @@ def utworz_serwer(port: int, cert: str | None = None, klucz_tls: str | None = No
 
 
 def main() -> None:
-    klient = klient_mqtt(CNC_ID, on_message=na_komende, subskrypcje=(f"{PREFIKS}/{CNC_ID}/komenda",))
     klucz_publiczny = os.environ.get("GCODE_KLUCZ_PUBLICZNY")
+    cert, klucz_tls = os.environ.get("HTTP_TLS_CERT"), os.environ.get("HTTP_TLS_KEY")
+    try:
+        sprawdz_konfiguracje(os.environ.get("CNC_WYMAGAJ_PODPISU"), klucz_publiczny, cert, klucz_tls)
+    except ValueError as blad:
+        log(CNC_ID, "blad_konfiguracji", blad=str(blad))
+        raise SystemExit(1) from blad
+    klient = klient_mqtt(CNC_ID, on_message=na_komende, subskrypcje=(f"{PREFIKS}/{CNC_ID}/komenda",))
     if klucz_publiczny:
         Http.klucz = podpis.wczytaj_publiczny(Path(klucz_publiczny))
-    cert, klucz_tls = os.environ.get("HTTP_TLS_CERT"), os.environ.get("HTTP_TLS_KEY")
     serwer = utworz_serwer(HTTP_PORT, cert, klucz_tls)
     threading.Thread(target=serwer.serve_forever, daemon=True).start()
     log(CNC_ID, "start", http_port=HTTP_PORT, tls=bool(cert and klucz_tls), podpis=Http.klucz is not None)

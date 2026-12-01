@@ -158,6 +158,7 @@ services:
       HTTP_TLS_CERT: /certs/cnc/cnc-1.crt
       HTTP_TLS_KEY: /certs/cnc/cnc-1.key
       GCODE_KLUCZ_PUBLICZNY: /certs/gcode-wydanie.pub
+      CNC_WYMAGAJ_PODPISU: "1"   # brak klucza albo certyfikatu to błąd startu, a nie ciche przejście na v0
     volumes:
       - ./certs/ca/ca.crt:/certs/ca.crt:ro
       - ./certs/cnc-1:/certs/cnc:ro
@@ -181,6 +182,7 @@ services:
       HTTP_TLS_CERT: /certs/cnc/cnc-2.crt
       HTTP_TLS_KEY: /certs/cnc/cnc-2.key
       GCODE_KLUCZ_PUBLICZNY: /certs/gcode-wydanie.pub
+      CNC_WYMAGAJ_PODPISU: "1"   # brak klucza albo certyfikatu to błąd startu, a nie ciche przejście na v0
     volumes:
       - ./certs/ca/ca.crt:/certs/ca.crt:ro
       - ./certs/cnc-2:/certs/cnc:ro

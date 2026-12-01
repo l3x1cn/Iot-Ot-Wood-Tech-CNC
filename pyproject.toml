@@ -28,6 +28,8 @@ pythonpath = ["lab/obrazy/sim", "scripts", "tests"]
 # Ratunek przed zawieszeniem testu na labie (sondy sieciowe, docker compose exec).
 timeout = 300
 addopts = ["--import-mode=importlib", "--strict-markers"]
+# Pusty zbiór parametrów (np. zmieniona nazwa kolumny w dokumencie) to błąd zbierania, a nie ciche pominięcie testu.
+empty_parameter_set_mark = "fail_at_collect"
 markers = [
     "security: test bezpieczeństwa na działającym labie v0 (tests/security, `make test-security`)",
     "segmentacja: test segmentacji na działającym labie v1 (tests/security, `make test-segmentacja`)",

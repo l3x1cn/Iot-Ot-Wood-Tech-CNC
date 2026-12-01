@@ -13,7 +13,15 @@ import time
 
 import pytest
 
-from pomocnicze.lab import Lab, czekaj_az, legalny_skrot, rekordy, uruchom_podmiane, zatrzymaj_podmiane
+from pomocnicze.lab import (
+    Lab,
+    czekaj_az,
+    legalny_skrot,
+    przechwycone_polaczenia,
+    rekordy,
+    uruchom_podmiane,
+    zatrzymaj_podmiane,
+)
 
 pytestmark = pytest.mark.tampering
 
@@ -55,6 +63,18 @@ def zdarzenia_cad(lab: Lab, cnc: str) -> int:
     )
 
 
+def dowody_odrzucenia(lab: Lab) -> int:
+    """Ile zdarzeń świadczy o odrzuceniu albo zerwaniu wysyłki do cnc-1.
+
+    To `program_odrzucony` i `blad_polaczenia` w logu cnc-1 oraz `blad_wysylki` stacji CAD dla cnc-1.
+    """
+    return (
+        len(rekordy(lab, "cnc-1", "program_odrzucony"))
+        + len(rekordy(lab, "cnc-1", "blad_polaczenia"))
+        + sum(1 for r in rekordy(lab, "cad-stacja", "blad_wysylki") if r.get("cnc") == CNC_1)
+    )
+
+
 def czekaj_na_legalny_program(lab: Lab, legalny: str) -> None:
     czekaj_az(
         lambda: legalne_od_cad(lab, legalny),
@@ -69,7 +89,9 @@ def test_podmiana_z_biura_nie_przechodzi(v1: Lab) -> None:
 
     Najpierw czekamy (do 90 s) na pierwszy legalny program od stacji CAD przez zaporę OT — inaczej test byłby
     pusty. Potem z `biuro-pc` uruchamiamy to samo narzędzie podmiany co w v0, celując w CAD i cnc-1 z innych
-    stref, i przez ~40 s sprawdzamy, że żaden wczytany program nie ma innego SHA niż legalny.
+    stref, i przez ~40 s sprawdzamy, że żaden wczytany program nie ma innego SHA niż legalny. Na końcu okna
+    log narzędzia (/tmp/podmiana.log) nie może mieć ani jednego przechwyconego połączenia: sam brak obcego SHA
+    nie dowodzi segmentacji, bo po KO11 obrabiarka nie loguje podmienionego programu także wtedy, gdy atak się udał.
     """
     legalny = legalny_skrot()
     czekaj_na_legalny_program(v1, legalny)
@@ -81,18 +103,23 @@ def test_podmiana_z_biura_nie_przechodzi(v1: Lab) -> None:
             obce = obce_skroty(v1, legalny)
             assert not obce, f"z biura udało się podmienić program cnc-1 (obce SHA: {obce})"
             time.sleep(3)
+
+        przechwycone = przechwycone_polaczenia(v1, "biuro-pc")
+        assert not przechwycone, f"biuro-pc przechwyciło ruch kanału C01 mimo segmentacji: {przechwycone}"
     finally:
         zatrzymaj_podmiane(v1, "biuro-pc")
 
 
 def test_podmiana_z_wnetrza_z1_nie_przechodzi(v1: Lab) -> None:
-    """Z wnętrza Z1 (ZG10) podmiana C01 nie przechodzi: HTTPS i podpis wydania (KO11), a legalny przepływ trwa.
+    """Z wnętrza Z1 (ZG10) podmiana C01 nie przechodzi: HTTPS i podpis wydania (KO11), a atak faktycznie trwał.
 
     Czekamy (do 90 s) na legalny program od stacji CAD w cnc-1. Stacja CAD wysyła na zmianę do cnc-1 i cnc-2 co
     30 s, więc przed atakiem czekamy (do 60 s) na wysyłkę do cnc-2: wysyłka do cnc-1 przypada wtedy ok. 30 s
     później, w oknie ataku. Z `atakujacy-z1` uruchamiamy narzędzie podmiany między interfejs fw-ot w Z1 a cnc-1
-    i przez ~57 s żaden wczytany program nie ma innego SHA niż legalny. Kontrola pozytywna, jeszcze w trakcie
-    ataku: przybywa zdarzeń wysyłki stacji CAD do cnc-1 (`program_wyslany` albo `blad_wysylki`).
+    i przez ~57 s żaden wczytany program nie ma innego SHA niż legalny. Dowody, że atak zadziałał, a podpis
+    i TLS go zatrzymały (inaczej test przeszedłby też bez przechwycenia): w /tmp/podmiana.log jest co najmniej
+    jedno przechwycone połączenie, a w oknie przybywa zdarzeń wysyłki stacji CAD do cnc-1 (`program_wyslany`
+    albo `blad_wysylki`) oraz odrzucenia albo zerwania (`program_odrzucony`, `blad_polaczenia` lub `blad_wysylki`).
     """
     legalny = legalny_skrot()
     czekaj_na_legalny_program(v1, legalny)
@@ -105,6 +132,7 @@ def test_podmiana_z_wnetrza_z1_nie_przechodzi(v1: Lab) -> None:
         opis="stacja CAD nie wysyła programów do cnc-2 — nie da się ustawić okna ataku na wysyłkę do cnc-1",
     )
     przed = zdarzenia_cad(v1, CNC_1)
+    bledy_przed = dowody_odrzucenia(v1)
 
     uruchom_podmiane(v1, "atakujacy-z1", ofiara_a=FW_OT_Z1, ofiara_b=CNC_1, port=8443, czas=60)
     try:
@@ -114,8 +142,13 @@ def test_podmiana_z_wnetrza_z1_nie_przechodzi(v1: Lab) -> None:
             assert not obce, f"z wnętrza Z1 udało się podmienić program cnc-1 (obce SHA: {obce})"
             time.sleep(3)
 
+        przechwycone = przechwycone_polaczenia(v1, "atakujacy-z1")
+        assert przechwycone, "narzędzie nie przechwyciło żadnego połączenia — atak nie działał, test nic nie dowodzi"
         assert zdarzenia_cad(v1, CNC_1) > przed, (
             "stacja CAD nie wysłała programu do cnc-1 w trakcie ataku — brak kontroli pozytywnej"
+        )
+        assert dowody_odrzucenia(v1) > bledy_przed, (
+            "w oknie ataku brak odrzucenia ani zerwania wysyłki (program_odrzucony, blad_polaczenia, blad_wysylki)"
         )
     finally:
         zatrzymaj_podmiane(v1, "atakujacy-z1")

@@ -52,6 +52,7 @@ None
 **Category:** Security
 **CWE:** CWE-345
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Job `publikacja` ma `packages: write` i `id-token: write` i startuje po każdym pushu tagu `v*`. Ruleset obejmuje tylko domyślną gałąź, nie ma reguł dla tagów ani `environment` z wymaganą akceptacją, a job nie sprawdza, czy otagowany commit leży na `main`.
@@ -74,6 +75,7 @@ Każdy z prawem zapisu może otagować niezrecenzowany commit i uzyskać obrazy 
 **Category:** Security
 **CWE:** CWE-923
 **Effort:** medium
+**Status:** ⚠️ Partially Fixed — tylko zastrzeżenie w dokumentacji; konfiguracja sieci bez zmian, wymaga potwierdzenia na hoście
 
 **Problem:**
 Sieci mają tylko `inhibit_ipv4`; nic nie wyłącza IPv6 na mostach hosta. Dokument `przeplywy-danych.md:111` mówi, że host wysyła z mostu ICMPv6 z adresu link-local. Kontenery z `NET_RAW` mogą wysyłać surowe ramki IPv6 do `fe80::<most>`. Test izolacji sprawdza tylko IPv4. Nie potwierdzono bez uruchomienia na hoście.
@@ -91,6 +93,7 @@ Wyłączyć IPv6 na mostach (`net.ipv6.conf.wt*.disable_ipv6=1`) albo reguła ho
 **Category:** Security
 **CWE:** CWE-770
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 `rfile.read(int(Content-Length))` wykonuje się przed `_powod_odrzucenia`; brak limitu rozmiaru i liczby połączeń. Ujemna wartość blokuje do EOF, nienumeryczna kończy się niezłapanym `ValueError`. Kontener ma `mem_limit: 96m`.
@@ -113,6 +116,7 @@ if not 0 <= dlugosc <= 1_048_576:  # 411/413 przed odczytem
 **Category:** Security
 **CWE:** CWE-636
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Pusta `GCODE_KLUCZ_PUBLICZNY` zostawia `Http.klucz = None` i obrabiarka przyjmuje programy bez podpisu; `HTTP_TLS_CERT` bez `HTTP_TLS_KEY` uruchamia zwykły HTTP. Jedynym śladem jest `tls=False, podpis=False` w logu startowym.
@@ -130,6 +134,7 @@ Dodać `CNC_WYMAGAJ_PODPISU=1` (ustawione w `v1`): przy braku klucza albo certyf
 **Category:** Security
 **CWE:** CWE-732
 **Effort:** easy
+**Status:** ⚠️ Partially Fixed — accounts.env 600 i katalogi secrets/ca 700; klucze serwerów i katalogi montowane zostają 644/755 ze względu na UID w kontenerach
 
 **Problem:**
 `accounts.env` (hasła wszystkich kont, nigdzie niemontowany), `most-a14.conf` (hasło mostu jawnie) i klucze serwerów są czytelne dla wszystkich; katalogi mają domyślne 0755. Klucze 0644 to udokumentowany kompromis UID w kontenerach, `accounts.env` nie jest do niczego potrzebny po utworzeniu kont.
@@ -147,6 +152,7 @@ Na maszynie wielużytkownikowej lokalny użytkownik może odczytać hasła i klu
 **Category:** Security
 **CWE:** CWE-863
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 `required_status_checks` nie podaje `integration_id`, więc status o nazwie `ci-ok` wysłany przez API przez kogoś z zapisem spełni regułę; `required_approving_review_count: 0`.
@@ -180,6 +186,7 @@ Włączyć `lockfile` w `mise.toml` i zatwierdzić `mise.lock` (albo zweryfikowa
 **Location:** `.github/workflows/ci.yml:240-273`, `Makefile:121-136`, `docker-bake.hcl:34-61`
 **Category:** Architecture
 **Effort:** medium
+**Status:** ⚠️ Partially Fixed — minimum: istniejące tagi sha-* nie są przebudowywane, README opisuje precyzyjnie; build-once nie wdrożony
 
 **Problem:**
 Joby `obrazy`, `e2e-v0` i `e2e-v1` budują własnymi `bake --load`, a `publikacja` czwarty raz (`bake --push`, z atestacjami). Łączy je tylko cache warstw GHA; nic nie porównuje digestów. `apt-get install` w `atakujacy` i `router` nie jest przypięty. Trivy skanuje tylko obrazy lokalne z joba `obrazy`. Przy atestacjach digest indeksu zmienia się z każdym przebiegiem, a tag `sha-<commit>` jest nadpisywany przy ponownym uruchomieniu.
@@ -196,6 +203,7 @@ Zbudować raz (job `build`), wypchnąć po digeście i uruchomić e2e oraz Trivy
 **Location:** `Makefile:129-136`, `.github/workflows/ci.yml:268-273`, `README.md:57-59`
 **Category:** Architecture
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 `bake --push` wypycha cztery obrazy, a potem alias i podpis idą obraz po obrazie. Błąd na trzecim zostawia `sim` i `router` z nowym aliasem `main` i podpisem, a `atakujacy` i `bramka` ze starym aliasem. Polecenie weryfikacji z README nie jest nigdy wykonane w CI.
@@ -212,6 +220,7 @@ Najpierw podpisać i zweryfikować cztery digesty (`cosign verify` z regexpem z 
 **Location:** `tests/security/test_v1_tampering.py:39-46, 67-85, 88-121`
 **Category:** Maintainability
 **Effort:** medium
+**Status:** ✅ Fixed
 
 **Problem:**
 Oba testy sprawdzają tylko, że nie ma `program_wczytany` z obcym SHA-256. Po KO11 obrabiarka loguje `program_wczytany` dopiero po weryfikacji podpisu, więc ta lista jest zawsze pusta, także gdy zatrucie ARP lub przekierowanie się udało albo gdy `biuro-pc` ma trasę do Z1. `uruchom_podmiane` sprawdza tylko wiersz startowy, a „kontrola pozytywna” (`zdarzenia_cad > przed`) spełnia zwykły cykl stacji CAD.
@@ -228,6 +237,7 @@ Narzędzie powinno logować każde przechwycone połączenie; w pozycji C wymaga
 **Location:** `tests/pomocnicze/lab.py:158-162`
 **Category:** Maintainability
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 `sh -c "pkill -f podmien_gcode …; nft delete table ip mitm_podmiana …"` zawiera `podmien_gcode` we własnych argumentach, więc `pkill -f` zabija też rodzicielską powłokę; `nft delete` nie wykonuje się, a funkcja nie czeka na handler SIGTERM narzędzia.
@@ -244,6 +254,7 @@ Użyć `pkill -f '[p]odmien_gcode'`, poczekać do 10 s aż `pgrep -f '[p]odmien_
 **Location:** `Makefile:19`, `docker-bake.hcl:29-31`, `lab/v1/gen-secrets.sh:18`, `tests/security/test_v1_acl.py` (`obraz_mosquitto`)
 **Category:** Maintainability
 **Effort:** easy
+**Status:** ⚠️ Partially Fixed — OBRAZY z docker-bake.hcl i test zgodności pinów mosquitto; pin w gen-secrets.sh zostaje
 
 **Problem:**
 `OBRAZY` w Makefile duplikuje grupę bake; nowy cel bake byłby wypchnięty bez skanu i podpisu. Digest mosquitto jest w czterech miejscach compose i w `gen-secrets.sh`; Dependabot aktualizuje tylko compose, a test kwarantanny czyta wersję z `gen-secrets.sh`.
@@ -260,6 +271,7 @@ Wyprowadzić `OBRAZY` z `docker buildx bake --list`, a `gen-secrets.sh` i test n
 **Location:** `pyproject.toml:30`, `tests/dokumentacja/test_lab_v1.py:230`, `tests/pomocnicze/markdown.py`
 **Category:** Maintainability
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Domyślnie pusty zbiór parametrów oznacza `skip`: zmiana nazwy kolumny albo tabela bez wierszy daje zielony `make unit`. `tabele()` zakłada, że drugi wiersz to separator.
@@ -276,6 +288,7 @@ Ustawić `empty_parameter_set_mark = "fail_at_collect"` w `[tool.pytest.ini_opti
 **Location:** `lab/v1/certs/gen-certs.sh:16, 59, 67, 76-80`, `lab/v1/gen-secrets.sh`
 **Category:** Maintainability
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Certyfikat jest tworzony tylko, gdy brakuje pliku `.crt` (ważność 397 dni): wygasły certyfikat albo zmieniony adres w `SERWERY` nie są odświeżane bez `--force` lub zmiany wersji PKI. `gen-secrets.sh` sprawdza kompletność po `PLIKI`, bez plików `<konto>.env`, które wymaga compose.
@@ -292,6 +305,7 @@ Dodać `openssl x509 -checkend 2592000` (i porównanie SAN) do warunku idempoten
 **Location:** `.trivyignore.yaml` (CVE-2026-137199, `expired_at: 2026-12-31`)
 **Category:** Maintainability
 **Effort:** trivial
+**Status:** ✅ Fixed
 
 **Problem:**
 Po wygaśnięciu `trivy-obrazy` (a z nim `ci-ok`) zaczerwieni każdy PR i push dotykający labu, a nic nie przypomina o przeglądzie.
@@ -308,6 +322,7 @@ Utworzyć zadanie z przypomnieniem albo podbić digest bazowy `nodered/node-red`
 **Location:** `pyproject.toml:50`, `lab/obrazy/sim/wtsim/cnc.py:145`, `scripts/dane_pradu_t19.py:115`, `lab/obrazy/sim/tests/test_cnc_http.py:57-60`
 **Category:** Maintainability
 **Effort:** medium
+**Status:** ⚠️ Partially Fixed — przeniesiona łatka cnc.log do context managera; reguły ANN nie dodane
 
 **Problem:**
 `select` w ruff nie zawiera `ANN`, choć standardy wymagają pełnych adnotacji (np. `do_GET` bez typu zwracanego, większość testów dokumentacji bez adnotacji). `scripts/dane_pradu_t19.py` podmienia `cnc.log` przy imporcie, co wymusiło autouse-fixture w `test_cnc_http.py`.
@@ -324,6 +339,7 @@ Dodać `ANN` do `select` z wyjątkami dla starszych plików; przenieść podmian
 **Location:** `Makefile:90`
 **Category:** Maintainability
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Tryb offline pomija m.in. weryfikację przypiętych SHA akcji i znane podatne akcje.
@@ -342,6 +358,7 @@ W CI uruchamiać zizmor online z `GH_TOKEN`, lokalnie zostawić `--offline`.
 **Drift-class:** decision
 **Fix-policy:** needs-decision
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Zdania „zapis odrzuceń do logu daje T17” (KO10 i opis zapór) wskazują zamknięte zadanie T17, które ma tylko migawki liczników (`nft list chain`); w repozytorium nie ma NFLOG ani `ulogd`. `sl-t.md:87` (FR6) nadal mówi „logi odrzuconych pakietów na zaporach (T09)”.
@@ -360,6 +377,7 @@ Wskazać w obu zdaniach otwarte zadanie (nowe albo T27) albo zapisać to jako za
 **Drift-class:** decision
 **Fix-policy:** needs-decision
 **Effort:** easy
+**Status:** ✅ Fixed
 
 **Problem:**
 Skrypty (`eksperyment_t16.sh`, `logi_incydentu_t17.sh`, `analiza_v1.sh`) piszą do `evidence/etap-4` i `evidence/etap-3` i najpierw usuwają pliki migawek, a README opisują te katalogi jako zamrożone. Ostrzeżenie jest tylko w sekcji T17 i w `help` Makefile; w opisie T16 brak noty o migawce przy tabeli wyników (pozycja C „nieudana”, a dowód mówi „UDANA”).
@@ -378,6 +396,7 @@ Do czasu T34 dopisać ostrzeżenie do `lab/README.md:100,172` i sekcji „Odtwor
 **Drift-class:** decision
 **Fix-policy:** needs-decision
 **Effort:** trivial
+**Status:** ✅ Fixed
 
 **Problem:**
 Po zamianie KP01 na „KO11 (po korekcie)” zostały opis KP01 „podpis/HMAC stacji CAD”; KO11 to podpis wydania Ed25519 (`podpis.py`, `make v1-podpisy`), stacja CAD tylko przekazuje `.sig` z serwera i nie ma klucza podpisującego.
@@ -396,6 +415,7 @@ Linia przeczy KO11 w `docs/bezpieczenstwo.md:81` i ZG36 i sugeruje, że przejęc
 **Drift-class:** mechanical
 **Fix-policy:** auto
 **Effort:** trivial
+**Status:** ✅ Fixed
 
 **Problem:**
 Linia 38 mówi „hook gitleaks przed commitem”, a `.pre-commit-config.yaml` uruchamia też `ruff check` i `ruff format`; linia 36 nie wymienia buildx wśród sprawdzeń `make doctor`.
@@ -414,6 +434,7 @@ Linia 38: „hooki gitleaks i ruff (check, format --check) przed commitem, raz p
 **Drift-class:** decision
 **Fix-policy:** needs-decision
 **Effort:** trivial
+**Status:** ✅ Fixed
 
 **Problem:**
 Nota obiecuje `git switch --detach 50e2e6b && make v1-analiza`; `50e2e6b` to merge T16, który dodał `atakujacy-z1` (profil `atak`) do `lab/v1/compose.yaml`, więc odtworzenie uruchamia dodatkowy kontener w Z1. Dowody Etapu 3 powstały w `78a591a` (T13), a sprawozdanie w `80636df` (T14).

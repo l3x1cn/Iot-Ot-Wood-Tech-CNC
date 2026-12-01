@@ -1,5 +1,6 @@
 # CI/CD (T01, wzorem secure-k8s-aiops; T33: bramki jakości, obrazy, publikacja): każdy PR, każdy push na main
-# i tag v*. Ruleset main (.github/rulesets/main.json) wymaga jednego checku: ci-ok.
+# i tag v*. Ruleset main (.github/rulesets/main.json) wymaga jednego checku: ci-ok; ruleset tagów
+# (.github/rulesets/tagi.json) chroni tagi v* przed utworzeniem, przesunięciem i usunięciem bez zmiany rulesetu.
 # Każdy job uruchamia cele make, które działają też lokalnie. Narzędzia instaluje jdx/mise-action z mise.toml
 # (tylko te, których job potrzebuje); wersja mise to CI_MISE_VERSION poniżej (= min_version z mise.toml).
 # Akcje przypięte po pełnym SHA commita z komentarzem wersji (lekcja z kompromitacji trivy-action,
@@ -68,7 +69,11 @@ jobs:
           # Bez cache narzędzi: workflow publikuje obrazy (zizmor cache-poisoning).
           cache: false
           install_args: ruff shellcheck hadolint actionlint zizmor
-      - run: make lint
+      # W CI zizmor działa z audytami online (przypięte SHA akcji, znane podatne akcje); lokalnie make lint
+      # zostaje przy --offline. Token tylko do odczytu (contents: read), tylko w tym kroku.
+      - run: make lint ZIZMOR_OPCJE=
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   unit:
     runs-on: ubuntu-24.04
@@ -253,7 +258,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Pełna historia: kolejny krok sprawdza, czy publikowany commit leży na main.
+          fetch-depth: 0
           persist-credentials: false
+      # Tag v* na commicie spoza main (niezrecenzowanym) nie publikuje obrazów podpisanych tożsamością workflow.
+      - name: Commit leży na main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
         with:
           version: ${{ env.CI_MISE_VERSION }}

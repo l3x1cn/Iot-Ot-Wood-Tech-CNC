@@ -155,8 +155,24 @@ def uruchom_podmiane(lab: Lab, usluga: str, *, ofiara_a: str, ofiara_b: str, por
         pytest.fail(f"narzędzie podmiany nie wystartowało w {usluga}; /tmp/podmiana.log:\n{start_log}")
 
 
+def przechwycone_polaczenia(lab: Lab, usluga: str) -> list[str]:
+    """Wiersze `przechwycono połączenie` z /tmp/podmiana.log: każde to połączenie, które trafiło do proxy narzędzia."""
+    log = lab.exec(usluga, "cat", "/tmp/podmiana.log").stdout
+
+    return [wiersz for wiersz in log.splitlines() if "[podmiana] przechwycono połączenie" in wiersz]
+
+
 def zatrzymaj_podmiane(lab: Lab, usluga: str) -> None:
-    """Kończy narzędzie podmiany i usuwa jego tabelę nftables."""
+    """Kończy narzędzie podmiany, czeka (do 10 s) na jego sprzątanie i dopiero potem usuwa tabelę nftables.
+
+    Wzorce `[p]odmien_gcode` nie pasują do własnej powłoki `sh -c`, więc `pkill -f` jej nie zabija, a pętla
+    `pgrep` czeka na handler SIGTERM narzędzia (usuwa ARP i tabelę); `nft delete` to zabezpieczenie na wypadek zwłoki.
+    """
     lab.exec(
-        usluga, "sh", "-c", "pkill -f podmien_gcode 2>/dev/null; nft delete table ip mitm_podmiana 2>/dev/null; true"
+        usluga,
+        "sh",
+        "-c",
+        "pkill -f '[p]odmien_gcode' 2>/dev/null; "
+        "i=0; while [ $i -lt 20 ] && pgrep -f '[p]odmien_gcode' >/dev/null; do sleep 0.5; i=$((i+1)); done; "
+        "nft delete table ip mitm_podmiana 2>/dev/null; true",
     )
