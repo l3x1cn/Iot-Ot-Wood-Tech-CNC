@@ -100,11 +100,13 @@ def test_surowe_tematy_nie_wychodza_do_chmury(v1: Lab, konto_mqtt: Callable[[str
 def test_bramka_dziala_bez_roota(v1: Lab) -> None:
     """Node-RED w kontenerze bramki działa jako UID 1000, nie jako root (su-exec w start.sh).
 
-    Node-RED może zmienić nazwę procesu na `node-red`, więc szukamy po obu nazwach (comm); `exec` w start.sh
+    Node-RED może zmienić nazwę procesu na `node-red`, a w Node.js 24 wątek główny ma comm `MainThread`, więc
+    szukamy po wszystkich trzech nazwach (jak HEALTHCHECK w lab/obrazy/bramka/Dockerfile); `exec` w start.sh
     zastępuje powłokę roota procesem Node-RED, więc w kontenerze nie zostaje drugi proces node.
     """
     skrypt = (
-        'for d in /proc/[0-9]*; do case "$(cat "$d/comm" 2>/dev/null)" in node|node-red) stat -c %u "$d";; esac; done'
+        'for d in /proc/[0-9]*; do case "$(cat "$d/comm" 2>/dev/null)" in '
+        'node|node-red|MainThread) stat -c %u "$d";; esac; done'
     )
     wynik = v1.exec("bramka", "sh", "-c", skrypt)
     uid = wynik.stdout.split()
