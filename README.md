@@ -24,7 +24,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 | Etap 3 | bezpieczeństwo komunikacji: MQTT z TLS, certyfikaty, ACL, Wireshark przed i po | zrobione | [etap-3.md](docs/sprawozdania/etap-3.md) |
 | Etap 4 | STRIDE, MITRE ATT&CK for ICS, kontrolowany incydent (Tampering G-code), logi | zrobione | [etap-4.md](docs/sprawozdania/etap-4.md) |
 | Korekta architektury | izolacja labu od hosta, PKI zgodne z RFC 5280, podpis G-code i HTTPS (KO11), C07 jako push (KO12), testy spójności, CI/CD z publikacją obrazów (T28–T33) | zrobione | — |
-| Etap 5 | Edge AI: dane prądu wrzeciona, model TinyML, kwantyzacja, alarm lokalny na ESP32 | w toku | — |
+| Etap 5 | Edge AI: dane prądu wrzeciona, model TinyML, kwantyzacja, alarm lokalny na ESP32 | zrobione | [etap-5.md](docs/sprawozdania/etap-5.md) |
 | Obrona | sprawozdanie końcowe, ograniczenia rozwiązania, demo | do zrobienia | — |
 
 ## Przygotowanie środowiska
