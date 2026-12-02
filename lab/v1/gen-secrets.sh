@@ -20,7 +20,7 @@ set -euo pipefail
 
 KAT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # lab/v1
 SEC="$KAT/secrets"
-OBRAZ="eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279"   # mosquitto_passwd z obrazu brokera
+OBRAZ="eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9"   # mosquitto_passwd z obrazu brokera
 # Konta: urządzenia na A14, most A14 → A18 i bramka na A18, bramka + konsument chmury (klient z internetu) na A09.
 KONTA="cnc-1 cnc-2 plc-odpylanie most-a14 bramka chmura-monitor"
 PLIKI="accounts.env passwd idmz_passwd chmura_passwd most-a14.conf"
