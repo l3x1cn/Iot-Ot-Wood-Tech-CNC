@@ -156,6 +156,19 @@ programów z `lab/wspolne/projekty` trafiają do `lab/v1/secrets/podpis/` (poza 
 i podpisy po HTTPS, stacja CAD wysyła program z nagłówkiem `X-Podpis`, a obrabiarka bez poprawnego podpisu
 odrzuca program: odpowiada HTTP 403 i zapisuje zdarzenie `program_odrzucony`.
 
+## Dashboard bezpieczeństwa (T27)
+
+```bash
+make t27-up          # po make v1-up albo v1-up-atak; widok http://127.0.0.1:3000
+make t27-esp32       # powtórka logu UART ESP32 z T21
+make test-dashboard
+make t27-down
+```
+
+Loki, Alloy i Grafana działają w osobnym projekcie compose (`lab/monitoring/`) poza strefami labu. Alloy czyta
+pliki logów kontenerów z hosta, więc dashboard nie ma żadnego połączenia z OT. Opis, wybór narzędzia i ograniczenia:
+[docs/dashboard.md](../docs/dashboard.md).
+
 ## Eksperyment T16 — podmiana G-code w locie (Tampering)
 
 Kontrolowany incydent do zagrożenia ZG10: w `v0` w kanale C01 (stacja CAD → obrabiarka, jawny HTTP 8080) G-code

@@ -26,6 +26,12 @@
 # Uruchomienie: make v1-up (lab) albo make v1-up-atak (z komputerem biurowym do testów segmentacji).
 name: wt-v1
 
+# T27: logi JSON kontenerów z etykietami compose (usługa i projekt). Dashboard (lab/monitoring) czyta je z plików
+# Dockera na hoście, więc żadna strefa labu nie ma połączenia z dashboardem ani dashboard ze strefami.
+x-logi: &logi
+  driver: json-file
+  options: { labels: "com.docker.compose.service,com.docker.compose.project", max-size: "10m", max-file: "3" }
+
 x-sim: &sim
   image: ${WT_REJESTR:-wood-tech}/sim:${WT_TAG:-dev}
   init: true
@@ -36,6 +42,7 @@ x-sim: &sim
   # NET_ADMIN do trasy domyślnej przez zaporę, SETUID/SETGID do przejścia wtsim.brama na UID 10001
   cap_add: [NET_ADMIN, SETUID, SETGID]
   restart: unless-stopped
+  logging: *logi
   mem_limit: 96m
   volumes: [./certs/ca/ca.crt:/certs/ca.crt:ro]   # CA do weryfikacji brokera MQTT po TLS (T10)
 
@@ -75,6 +82,7 @@ services:
   fw-ot:
     image: ${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}
     hostname: fw-ot
+    logging: *logi
     cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
     read_only: true
@@ -94,6 +102,7 @@ services:
   fw-it:
     image: ${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}
     hostname: fw-it
+    logging: *logi
     cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
     read_only: true
@@ -112,6 +121,7 @@ services:
   broker-lokalny:
     image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: broker-lokalny
+    logging: *logi
     cap_add: [NET_ADMIN]
     security_opt: ["no-new-privileges:true"]
     command: ["/bin/sh", "-c", "ip route replace default via 10.10.30.254 && exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"]
@@ -131,6 +141,7 @@ services:
   broker-idmz:
     image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: broker-idmz
+    logging: *logi
     cap_add: [NET_ADMIN]
     security_opt: ["no-new-privileges:true"]
     command: ["/bin/sh", "-c", "ip route replace 10.10.30.0/24 via 10.10.35.253 && exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"]
@@ -205,6 +216,7 @@ services:
   serwer:
     image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
     hostname: serwer
+    logging: *logi
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ../wspolne/projekty:/usr/share/nginx/html/projekty:ro
@@ -241,6 +253,7 @@ services:
   chmura-mqtt:
     image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     hostname: chmura-mqtt
+    logging: *logi
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./mosquitto/chmura.conf:/mosquitto/config/mosquitto.conf:ro
@@ -263,6 +276,7 @@ services:
   bramka:
     image: ${WT_REJESTR:-wood-tech}/bramka:${WT_TAG:-dev}
     hostname: bramka
+    logging: *logi
     init: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -283,6 +297,7 @@ services:
     image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]
     hostname: biuro-pc
+    logging: *logi
     init: true
     security_opt: ["no-new-privileges:true"]
     cap_add: [NET_ADMIN, NET_RAW]
@@ -300,6 +315,7 @@ services:
     image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]
     hostname: atakujacy-z1
+    logging: *logi
     init: true
     security_opt: ["no-new-privileges:true"]
     cap_add: [NET_ADMIN, NET_RAW]
@@ -314,6 +330,7 @@ services:
     image: ${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}
     profiles: [atak]
     hostname: sonda-z5
+    logging: *logi
     init: true
     security_opt: ["no-new-privileges:true"]
     cap_add: [NET_ADMIN, NET_RAW]
