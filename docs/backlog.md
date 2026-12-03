@@ -79,7 +79,7 @@ Sprawozdanie końcowe, ograniczenia rozwiązania, demo.
 
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
-| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | do zrobienia |
+| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | zamknięte |
 | [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Powtarzalny pokaz na obronie na wcześniej przetestowanych obrazach. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
 
 ## Rozszerzenia

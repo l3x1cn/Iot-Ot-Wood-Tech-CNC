@@ -14,7 +14,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 
 ## Status projektu
 
-> Po każdym etapie oddajemy prowadzącemu sprawozdanie cząstkowe. Sprawozdania cząstkowe są w [docs/sprawozdania/](docs/sprawozdania/), a na końcu składamy je w jedno sprawozdanie końcowe.
+> Po każdym etapie oddajemy prowadzącemu sprawozdanie cząstkowe. Sprawozdania cząstkowe są w [docs/sprawozdania/](docs/sprawozdania/), a na końcu składamy je w jedno [sprawozdanie końcowe](docs/sprawozdanie-koncowe.md).
 
 | Etap | Zakres | Stan | Sprawozdanie cząstkowe |
 |---|---|---|---|
