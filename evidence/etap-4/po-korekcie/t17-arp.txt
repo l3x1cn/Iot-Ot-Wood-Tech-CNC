@@ -1,0 +1,28 @@
+## 2026-12-03T17:02:40+0000 przed atakiem
+# fw-ot: ip neigh (strefa Z1 10.10.11.0/24)
+10.10.11.12 dev eth1 lladdr 5a:3a:8a:ec:a2:ef REACHABLE 
+10.10.11.11 dev eth1 lladdr c2:7d:e5:6e:cb:ab REACHABLE 
+# cnc-1: /proc/net/arp
+IP address       HW type     Flags       HW address            Mask     Device
+10.10.11.254     0x1         0x2         46:cb:e1:ff:50:88     *        eth0
+
+## 2026-12-03T17:04:40+0000 w trakcie ataku
+# fw-ot: ip neigh (strefa Z1 10.10.11.0/24)
+10.10.11.66 dev eth1 lladdr 66:e1:74:f0:9f:bc STALE 
+10.10.11.12 dev eth1 lladdr 5a:3a:8a:ec:a2:ef REACHABLE 
+10.10.11.11 dev eth1 lladdr 66:e1:74:f0:9f:bc REACHABLE 
+# cnc-1: /proc/net/arp
+IP address       HW type     Flags       HW address            Mask     Device
+10.10.11.66      0x1         0x2         66:e1:74:f0:9f:bc     *        eth0
+10.10.11.254     0x1         0x2         66:e1:74:f0:9f:bc     *        eth0
+
+## 2026-12-03T17:06:01+0000 po ataku
+# fw-ot: ip neigh (strefa Z1 10.10.11.0/24)
+10.10.11.66 dev eth1 lladdr 66:e1:74:f0:9f:bc STALE 
+10.10.11.12 dev eth1 lladdr 5a:3a:8a:ec:a2:ef REACHABLE 
+10.10.11.11 dev eth1 lladdr c2:7d:e5:6e:cb:ab REACHABLE 
+# cnc-1: /proc/net/arp
+IP address       HW type     Flags       HW address            Mask     Device
+10.10.11.66      0x1         0x2         66:e1:74:f0:9f:bc     *        eth0
+10.10.11.254     0x1         0x2         46:cb:e1:ff:50:88     *        eth0
+

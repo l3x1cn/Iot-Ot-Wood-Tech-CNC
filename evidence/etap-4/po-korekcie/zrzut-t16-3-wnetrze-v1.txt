@@ -1,0 +1,26 @@
+# Pozycja C (v1, wnętrze Z1): po KO11 atakujący w strefie komórki nie podmienia G-code — C01 idzie po HTTPS z podpisem wydania.
+# Legalny SHA-256 blat-stolu.nc: 7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+# Wykonane przez cnc-1 (program_wczytany):
+#   7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+
+brak żądania POST /program w nagraniu (G-code idzie po HTTPS, w strefie Z1 widać tylko rekordy TLS na 8443)
+  127  29.036193  10.10.30.41 → 10.10.11.12  TLSv1.2 1573 Client Hello
+  129  29.036995  10.10.11.12 → 10.10.30.41  TLSv1.3 2874 Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+  131  29.037385  10.10.30.41 → 10.10.11.12  TLSv1.3 146 Change Cipher Spec, Application Data
+  132  29.037450  10.10.30.41 → 10.10.11.12  TLSv1.3 414 Application Data
+  133  29.037462  10.10.30.41 → 10.10.11.12  TLSv1.3 310 Application Data
+  134  29.037476  10.10.11.12 → 10.10.30.41  TLSv1.3 321 Application Data
+  135  29.038094  10.10.11.12 → 10.10.30.41  TLSv1.3 630 Application Data, Application Data, Application Data
+  310  59.044429  10.10.30.41 → 10.10.11.11  TLSv1.2 1573 Client Hello
+  360  64.049603  10.10.11.66 → 10.10.11.11  TLSv1.2 1573 Client Hello
+  366  64.050475  10.10.11.11 → 10.10.11.66  TLSv1.3 2874 Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+  592  94.055547  10.10.30.41 → 10.10.11.12  TLSv1.2 1573 Client Hello
+  594  94.056320  10.10.11.12 → 10.10.30.41  TLSv1.3 2874 Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+  596  94.056739  10.10.30.41 → 10.10.11.12  TLSv1.3 146 Change Cipher Spec, Application Data
+  597  94.056775  10.10.30.41 → 10.10.11.12  TLSv1.3 414 Application Data
+  598  94.056786  10.10.30.41 → 10.10.11.12  TLSv1.3 310 Application Data
+  599  94.056817  10.10.11.12 → 10.10.30.41  TLSv1.3 321 Application Data
+  600  94.057365  10.10.11.12 → 10.10.30.41  TLSv1.3 630 Application Data, Application Data, Application Data
+  829 124.063818  10.10.30.41 → 10.10.11.11  TLSv1.2 1573 Client Hello
+  870 129.066552  10.10.11.66 → 10.10.11.11  TLSv1.2 1573 Client Hello
+  876 129.067442  10.10.11.11 → 10.10.11.66  TLSv1.3 2874 Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
