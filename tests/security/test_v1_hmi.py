@@ -6,10 +6,10 @@ Każdy test pozytywny ma obok test negatywny:
 
 * komendy START/STOP: panel zatrzymuje i uruchamia `cnc-1` (wpis `komenda_mqtt` w logu obrabiarki), a z innych
   stref ta sama komenda nie dociera. Z biura (Z6), z IDMZ (Z5) i z obcego urządzenia w komórce (Z1) do A14 nie ma
-  połączenia (TIMEOUT na fw-ot); obrabiarka `cnc-2` (Z1), która ma kanał C02 do A14, łączy się swoim kontem,
-  ale ACL porzuca jej komendę;
+  połączenia (TIMEOUT na fw-ot, z biura NIEOSIAGALNY, bo fw-it nie ma trasy do OT); obrabiarka `cnc-2` (Z1),
+  która ma kanał C02 do A14, łączy się swoim kontem, ale ACL porzuca jej komendę;
 * Modbus: panel zapisuje cewkę PLC (wpis `zmiana_cewek` w logu PLC), a z pozostałych stref połączenie z 502 kończy
-  się TIMEOUT na zaporze.
+  się TIMEOUT na fw-ot (z biura NIEOSIAGALNY na fw-it).
 
 Komendę i zapis cewki wydaje operator: `docker compose exec hmi python -m wtsim.hmi komenda|cewka …`.
 Przepustnica (cewka 1) i komenda wracają do stanu sprzed testu, żeby nie zmieniać przebiegu innych testów.
@@ -34,15 +34,24 @@ SIEC_OT = "10.10.0.0/16"
 FW_OT_Z5 = "10.10.35.253"
 TEMAT_CNC_1 = "wood-tech/hala1/cnc-1/komenda"
 
-# Źródła spoza Z3, które nie mają kanału do A14 (strefa: usługa, interpreter sondy TCP).
-BEZ_KANALU_DO_A14 = {"Z1": ("atakujacy-z1", "python3"), "Z5": ("sonda-z5", "python3"), "Z6": ("biuro-pc", "python3")}
+# Oczekiwany wynik sondy TCP: fw-ot gubi pakiety (TIMEOUT), a fw-it nie ma trasy do stref OT, więc biuro (Z6)
+# dostaje od razu ICMP „sieć nieosiągalna” (NIEOSIAGALNY), jak w test_v1_segmentacja.py.
+GUBI_FW_OT = "TIMEOUT"
+BRAK_TRASY_FW_IT = "NIEOSIAGALNY"
+
+# Źródła spoza Z3, które nie mają kanału do A14 (strefa: usługa, interpreter sondy TCP, oczekiwany wynik).
+BEZ_KANALU_DO_A14 = {
+    "Z1": ("atakujacy-z1", "python3", GUBI_FW_OT),
+    "Z5": ("sonda-z5", "python3", GUBI_FW_OT),
+    "Z6": ("biuro-pc", "python3", BRAK_TRASY_FW_IT),
+}
 # Źródła spoza Z3 dla Modbus: obrabiarka i obce urządzenie w Z1, stacja CAD w Z4, IDMZ, biuro.
 BEZ_KANALU_DO_PLC = {
-    "Z1 cnc-1": ("cnc-1", "python"),
-    "Z1 atakujacy-z1": ("atakujacy-z1", "python3"),
-    "Z4 cad-stacja": ("cad-stacja", "python"),
-    "Z5 sonda-z5": ("sonda-z5", "python3"),
-    "Z6 biuro-pc": ("biuro-pc", "python3"),
+    "Z1 cnc-1": ("cnc-1", "python", GUBI_FW_OT),
+    "Z1 atakujacy-z1": ("atakujacy-z1", "python3", GUBI_FW_OT),
+    "Z4 cad-stacja": ("cad-stacja", "python", GUBI_FW_OT),
+    "Z5 sonda-z5": ("sonda-z5", "python3", GUBI_FW_OT),
+    "Z6 biuro-pc": ("biuro-pc", "python3", BRAK_TRASY_FW_IT),
 }
 
 
@@ -123,9 +132,10 @@ def test_hmi_zatrzymuje_i_uruchamia_cnc_1(v1: Lab) -> None:
 
 @pytest.mark.parametrize("strefa", sorted(BEZ_KANALU_DO_A14), ids=str)
 def test_komenda_z_innej_strefy_nie_ma_drogi_do_a14(v1: Lab, strefa: str, trasa_z5_przez_fw_ot: None) -> None:
-    """Test negatywny (sieć): z Z1 (obce urządzenie), Z5 i Z6 połączenie z A14:8883 kończy się TIMEOUT na fw-ot."""
-    usluga, python = BEZ_KANALU_DO_A14[strefa]
-    assert polacz_tcp(v1, usluga, A14, 8883, python=python) == "TIMEOUT"
+    """Test negatywny (sieć): z Z1 (obce urządzenie) i Z5 połączenie z A14:8883 kończy się TIMEOUT na fw-ot, z Z6
+    fw-it nie ma trasy do OT (NIEOSIAGALNY)."""
+    usluga, python, oczekiwany = BEZ_KANALU_DO_A14[strefa]
+    assert polacz_tcp(v1, usluga, A14, 8883, python=python) == oczekiwany
 
 
 def test_komenda_z_konta_obrabiarki_odrzucona(v1: Lab) -> None:
@@ -172,6 +182,7 @@ def test_tylko_panel_laczy_sie_z_modbus(v1: Lab) -> None:
 
 @pytest.mark.parametrize("zrodlo", sorted(BEZ_KANALU_DO_PLC), ids=str)
 def test_modbus_z_innej_strefy_timeout(v1: Lab, zrodlo: str, trasa_z5_przez_fw_ot: None) -> None:
-    """Test negatywny: z Z1, Z4, Z5 i Z6 połączenie z PLC:502 kończy się TIMEOUT (fw-ot gubi pakiety)."""
-    usluga, python = BEZ_KANALU_DO_PLC[zrodlo]
-    assert polacz_tcp(v1, usluga, PLC, 502, python=python) == "TIMEOUT"
+    """Test negatywny: z Z1, Z4 i Z5 połączenie z PLC:502 kończy się TIMEOUT (fw-ot gubi pakiety), z Z6
+    NIEOSIAGALNY (fw-it nie ma trasy do OT)."""
+    usluga, python, oczekiwany = BEZ_KANALU_DO_PLC[zrodlo]
+    assert polacz_tcp(v1, usluga, PLC, 502, python=python) == oczekiwany
