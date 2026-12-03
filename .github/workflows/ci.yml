@@ -203,7 +203,7 @@ jobs:
 
   # Lab v1 na runnerze: stawia sieć zabezpieczoną (strefy, dwie zapory, IDMZ) i sprawdza testami (make test-v1,
   # tests/security, marker v1): segmentację i izolację od hosta, PKI, ACL MQTT, C07 jako push do A18,
-  # bramkę A15 bez roota oraz nieudaną podmianę G-code (podpis i HTTPS).
+  # bramkę A15 bez roota, nieudaną podmianę G-code (podpis i HTTPS) i dashboard bezpieczeństwa (T27).
   e2e-v1:
     needs: zmiany
     if: needs.zmiany.outputs.lab == 'true'
@@ -224,6 +224,8 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
       - run: make v1-up-atak
+      # T27: dashboard bezpieczeństwa (Loki, Alloy, Grafana) czyta logi labu z hosta; testy z markerem dashboard.
+      - run: make t27-up
       - run: make test-v1
       - if: ${{ !cancelled() }}
         run: mkdir -p reports && docker compose -f lab/v1/compose.yaml --profile atak logs --no-color > reports/lab-v1.log 2>&1 || true
@@ -234,7 +236,7 @@ jobs:
           path: reports/
           overwrite: true
       - if: ${{ always() }}
-        run: make v1-down
+        run: make t27-down v1-down
 
   # T21: firmware detektora anomalii (edge-ai/firmware) zbudowany w przypiętym obrazie ESP-IDF i uruchomiony na
   # emulowanym ESP32 w QEMU bez sieci. Wynik każdej próbki musi być taki sam jak w dowodach (evidence/etap-5/).
