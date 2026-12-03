@@ -135,7 +135,9 @@ def test_po_korekcie_wyniki_t16_zgodne_z_tabela_pozycji():
 
 
 def test_po_korekcie_obrabiarka_odrzuca_program_atakujacego():
-    rekordy = [json.loads(linia) for linia in (PO_KOREKCIE / "t17-logi-cnc-1.jsonl").read_text().splitlines()]
+    # Kontener przy starcie wypisuje też linię tekstu (`brama: trasa domyslna …`), więc czytamy tylko rekordy JSON.
+    linie = (PO_KOREKCIE / "t17-logi-cnc-1.jsonl").read_text().splitlines()
+    rekordy = [json.loads(linia) for linia in linie if linia.startswith("{")]
     odrzucone = [r for r in rekordy if r.get("zdarzenie") == "program_odrzucony" and r.get("nadawca") == ATAKUJACY]
     assert {r["powod"] for r in odrzucone} == {"brak_podpisu", "zly_podpis"}
     wczytane = [r for r in rekordy if r.get("zdarzenie") == "program_wczytany"]
