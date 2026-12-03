@@ -330,21 +330,25 @@ v0-analiza:
 
 # Eksperyment T16 (Tampering G-code): trzy pozycje atakującego — podmiana w locie z biura w v0 (udana),
 # ten sam atak z biura w v1 (nieudany, segmentacja) i podmiana z wnętrza strefy Z1 w v1 (nieudana po KO11:
-# HTTPS i podpis wydania). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/. Oba laby
-# muszą być wyłączone (make v0-down v1-down); skrypt zatrzymuje je na końcu.
+# HTTPS i podpis wydania). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/po-korekcie/
+# (T34; migawka sprzed korekty w evidence/etap-4/ zostaje). Oba laby muszą być wyłączone (make v0-down v1-down);
+# skrypt zatrzymuje je na końcu.
 t16:
 	@bash scripts/eksperyment_t16.sh
 
 # Logi incydentu T17: incydent z T16 (podmiana G-code z wnętrza strefy Z1, lab v1) z okresem normalnej pracy
 # przed i po ataku. Ślady obrabiarki, stacji CAD, brokera A14 (log i telemetria), zapory fw-ot, tablic ARP
-# i nagrania strefy Z1, a z nich oś czasu i telemetria z etykietą pod AI (Etap 5). Wynik: evidence/etap-4/t17-*.
+# i nagrania strefy Z1, a z nich oś czasu i telemetria z etykietą pod AI (Etap 5).
+# Wynik: evidence/etap-4/po-korekcie/t17-* (T34).
 # Lab v1 musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
 t17:
 	@bash scripts/logi_incydentu_t17.sh
 
 # Oś czasu T17 od nowa z zebranych plików (bez labu), np. po zmianie reguł wskaźników.
+# Domyślnie dowody po korekcie; migawka sprzed korekty: make t17-os-czasu T17_WYJSCIE=evidence/etap-4.
+T17_WYJSCIE ?= evidence/etap-4/po-korekcie
 t17-os-czasu:
-	python3 scripts/os_czasu_incydentu.py evidence/etap-4 \
+	python3 scripts/os_czasu_incydentu.py $(T17_WYJSCIE) \
 	  --legalny $$(sha256sum lab/wspolne/projekty/blat-stolu.nc | cut -d' ' -f1)
 
 # Zbiory prądu wrzeciona T19 do Edge Impulse (Etap 5): trening tylko z pracy normalnej, test z normą i anomaliami

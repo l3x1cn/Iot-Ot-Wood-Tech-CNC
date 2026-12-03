@@ -2,11 +2,10 @@
 
 > **Stan sprzed korekty T28–T33.** Dowody T16 i T17 z tego katalogu pokazują lab z commitu `2539592`: pozycja C
 > „udana”, G-code po HTTP 8080, bramka czyta lokalny broker A14. Po korekcie architektury (KO11: podpis G-code i
-> HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana, więc te pliki zostają jako migawka. **Uwaga:** na
-> obecnym commicie `make t16` i `make t17` kasują i nadpisują te pliki (skrypty piszą do tego katalogu), a testy
-> sprawozdania Etapu 4 przestaną przechodzić; do czasu T34 nie uruchamiaj ich tutaj. Odtworzenie tamtego stanu:
-> `git switch --detach 2539592 && make t17` (T16: `make t16`). Świeże dowody po korekcie powstaną w osobnym
-> podkatalogu (zadanie T34).
+> HTTPS, KO12: C07 jako push do A18) pozycja C jest nieudana, więc te pliki zostają jako migawka (test skrótów
+> SHA-256 w `tests/dokumentacja/test_dowody_etap_4.py`). Świeże dowody po korekcie (T34) są w
+> [po-korekcie/](po-korekcie/README.md) i tam zapisują `make t16` i `make t17`. Odtworzenie tamtego stanu:
+> `git switch --detach 2539592 && make t17` (T16: `make t16`).
 
 ## T16 · Eksperyment: podmiana G-code w locie (Tampering)
 

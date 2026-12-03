@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """T17: oś czasu incydentu podmiany G-code z surowych śladów zebranych przez `make t17`.
 
-Czyta z katalogu dowodów (domyślnie evidence/etap-4) pliki `t17-*` zapisane przez
+Czyta z katalogu dowodów (domyślnie evidence/etap-4/po-korekcie) pliki `t17-*` zapisane przez
 scripts/logi_incydentu_t17.sh i składa z nich:
   - t17-os-czasu.md          oś czasu i wskaźniki incydentu (do sprawozdania i do opisu w README),
   - t17-zdarzenia.jsonl      te same zdarzenia jako JSON, jedno na linię (wejście dla dashboardu T27),
@@ -11,7 +11,12 @@ Wskaźniki (każdy z innego źródła, żeby detektor nie zależał od jednego l
   W1 zatrucie ARP          pcap strefy Z1 i tablice sąsiadów: jeden MAC ogłasza cudzy adres IP,
   W2 obcy nadawca programu obrabiarka przyjmuje POST /program spoza conduitu K1 (nie od stacji CAD),
   W3 rozjazd SHA-256       obrabiarka wczytała program o innym skrócie niż wysłała stacja CAD,
-  W4 przeciążenie wrzeciona prąd wrzeciona powyżej progu 20 A (log obrabiarki i telemetria z brokera).
+  W4 przeciążenie wrzeciona prąd wrzeciona powyżej progu 20 A (log obrabiarki i telemetria z brokera),
+  W5 program odrzucony   obrabiarka odrzuca program bez poprawnego podpisu wydania (KO11, `program_odrzucony`).
+
+Po korekcie architektury (T34) kanał C01 idzie po HTTPS 8443, więc nagranie nie ma żądań POST /program;
+zamiast nich `t17-pcap-tls.tsv` z powitaniami TLS (ClientHello) na 8443, a W2 daje też nadawca spoza conduitu
+w zdarzeniach `program_odrzucony` i `blad_polaczenia` obrabiarki.
 
 Moduł nie ma zależności spoza biblioteki standardowej (uruchamia się na hoście labu i w testach).
 """
@@ -32,6 +37,7 @@ WSKAZNIKI = {
     "W2": "program od nadawcy spoza conduitu K1",
     "W3": "rozjazd SHA-256 programu (CAD ≠ obrabiarka)",
     "W4": "przeciążenie wrzeciona (prąd > 20 A)",
+    "W5": "program odrzucony przez obrabiarkę (KO11: brak lub zły podpis)",
 }
 
 KOLUMNY_TELEMETRII = [
@@ -166,6 +172,25 @@ def zdarzenia_cnc(cnc: list[dict], legalne: dict[str, set[str]], nadawca: str = 
             wskazniki = ",".join(w for w, jest in (("W2", obcy_nadawca), ("W3", obcy_skrot)) if jest)
             dane = {"nazwa": nazwa, "sha256": skrot, "nadawca": r.get("nadawca"), "legalny": not obcy_skrot}
             wynik.append(Zdarzenie(czas(r["ts"]), zrodlo, z, opis, wskazniki, dane))
+        elif z == "program_odrzucony":
+            obcy_nadawca = r.get("nadawca") != nadawca
+            opis = (
+                f"odrzucono {r.get('nazwa')} od {r.get('nadawca')} (powód {r.get('powod')}, "
+                f"SHA {str(r.get('sha256', ''))[:12]}…)"
+            )
+            wskazniki = "W2,W5" if obcy_nadawca else "W5"
+            dane = {
+                "nazwa": r.get("nazwa"),
+                "sha256": r.get("sha256"),
+                "nadawca": r.get("nadawca"),
+                "powod": r.get("powod"),
+            }
+            wynik.append(Zdarzenie(czas(r["ts"]), zrodlo, z, opis, wskazniki, dane))
+        elif z == "blad_polaczenia":
+            obcy_nadawca = r.get("nadawca") != nadawca
+            opis = f"zerwane połączenie od {r.get('nadawca')}: {r.get('blad')}"
+            dane = {"nadawca": r.get("nadawca")}
+            wynik.append(Zdarzenie(czas(r["ts"]), zrodlo, z, opis, "W2" if obcy_nadawca else "", dane))
         elif z == "przeciazenie_wrzeciona":
             opis = f"przeciążenie wrzeciona: {r.get('prad_A')} A (program {r.get('program')})"
             wynik.append(Zdarzenie(czas(r["ts"]), zrodlo, z, opis, "W4", {"prad_A": r.get("prad_A")}))
@@ -275,6 +300,25 @@ def zdarzenia_http_pcap(tekst: str, nadawca: str = CAD) -> list[Zdarzenie]:
         opis = f"POST {c[4]} {c[2]} → {c[3]} (MAC {c[1]}, {c[5] if len(c) > 5 else '?'} B)"
         dane = {"mac": c[1].lower(), "src": c[2], "dst": c[3]}
         wynik.append(Zdarzenie(czas(c[0]), "pcap Z1", "http_post_program", opis, "W2" if obcy else "", dane))
+    return wynik
+
+
+def zdarzenia_tls_pcap(tekst: str, nadawca: str = CAD) -> list[Zdarzenie]:
+    """Powitania TLS (ClientHello) na 8443 w nagraniu Z1 (`epoka<TAB>eth.src<TAB>ip.src<TAB>ip.dst<TAB>port`).
+
+    Po KO11 kanał C01 jest szyfrowany, więc z nagrania widać tylko, kto otwiera sesję TLS do obrabiarki:
+    nadawca inny niż stacja CAD (przez zaporę fw-ot) to połączenie spoza conduitu K1 (W2).
+    """
+    wynik = []
+    for linia in tekst.splitlines():
+        c = linia.split("\t")
+        if len(c) < 4 or not c[0].strip():
+            continue
+        obcy = c[2] != nadawca
+        port = c[4] if len(c) > 4 and c[4] else "?"
+        opis = f"TLS ClientHello {c[2]} → {c[3]}:{port} (MAC {c[1]})"
+        dane = {"mac": c[1].lower(), "src": c[2], "dst": c[3]}
+        wynik.append(Zdarzenie(czas(c[0]), "pcap Z1", "tls_client_hello", opis, "W2" if obcy else "", dane))
     return wynik
 
 
@@ -402,6 +446,7 @@ def zbuduj(katalog: Path, legalny: str | None = None, nadawca: str = CAD) -> dic
         + zdarzenia_telemetrii(wiersze)
         + zdarzenia_arp_pcap(czytaj(katalog / "t17-pcap-arp.tsv"))
         + zdarzenia_http_pcap(czytaj(katalog / "t17-pcap-http.tsv"), nadawca)
+        + zdarzenia_tls_pcap(czytaj(katalog / "t17-pcap-tls.tsv"), nadawca)
         + zdarzenia_arp_tablic(czytaj(katalog / "t17-arp.txt"))
         + liczniki_zapory(czytaj(katalog / "t17-zapora-fw-ot.txt"))
         + zdarzenia_brokera(czytaj(katalog / "t17-logi-broker.txt"))
@@ -422,6 +467,7 @@ def markdown(wynik: dict, mac: str | None = None) -> str:
     start, koniec = wynik["okno"]
     wiersze = wynik["telemetria"]
     ataki = [w for w in wiersze if w["etykieta"] == "atak"]
+    odrzucone = [z for z in wynik["zdarzenia"] if z.zdarzenie == "program_odrzucony"]
     prad_max = max((float(w["prad_A"] or 0) for w in wiersze), default=0.0)
     linie = [
         "# T17 · Oś czasu incydentu: podmiana G-code w locie z wnętrza strefy Z1 (lab v1)",
@@ -431,6 +477,7 @@ def markdown(wynik: dict, mac: str | None = None) -> str:
         f"- Okno ataku (konsola atakującego): {iso(start) if start else '—'} → {iso(koniec) if koniec else '—'}",
         f"- MAC atakującego (`atakujacy-z1` 10.10.11.66): {mac or '—'}",
         f"- Telemetria: {len(wiersze)} próbek, w tym {len(ataki)} z etykietą `atak`; maks. prąd wrzeciona {prad_max} A",
+        f"- Programy odrzucone przez obrabiarkę (`program_odrzucony`, KO11): {len(odrzucone)}",
         "",
         "## Wskaźniki incydentu",
         "",
@@ -460,7 +507,7 @@ def zapisz(katalog: Path, wynik: dict, mac: str | None = None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Oś czasu incydentu T17 z plików t17-* w katalogu dowodów")
-    parser.add_argument("katalog", nargs="?", default="evidence/etap-4", type=Path)
+    parser.add_argument("katalog", nargs="?", default="evidence/etap-4/po-korekcie", type=Path)
     parser.add_argument("--legalny", help="SHA-256 legalnego blat-stolu.nc (odniesienie)")
     parser.add_argument("--atakujacy-mac", help="MAC atakującego (tylko do opisu w osi czasu)")
     parser.add_argument("--nadawca", default=CAD, help="jedyny dozwolony nadawca programu (stacja CAD)")
