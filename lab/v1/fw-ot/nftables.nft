@@ -1,6 +1,6 @@
 #!/usr/sbin/nft -f
 # Zapora OT (A16) labu v1. Styk stref OT (Z1 komórka, Z2 odpylanie, Z3 nadzór, Z4 operacje) z IDMZ (Z5).
-# Polityka drop w input i forward: przechodzi tylko ruch powrotny i kanały conduitów K1–K5 z T05.
+# Polityka drop w input i forward: przechodzi tylko ruch powrotny i kanały conduitów K1–K5 z T05 (K3 i K4 od T35).
 # Reguły dopasowujemy po adresach, nie po interfejsach, więc nie zależą od kolejności sieci w Dockerze.
 # Zapory nie da się zarządzać z sieci (input drop); zmiany w labie przez `docker exec`.
 flush ruleset
@@ -27,8 +27,11 @@ table inet filter {
     # K5 · C07: lokalny broker A14 wypycha telemetrię i stan mostem MQTT do brokera A18 w IDMZ (KO12, T31).
     # Z IDMZ nie otwiera się żadne połączenie do stref OT: odpowiedzi wracają jako ruch powrotny.
     ip saddr 10.10.30.14 ip daddr 10.10.35.14 tcp dport 8883 ct state new accept
-    # K3 · C05: panel operatora steruje PLC po Modbus (A10 poza symulacją) — kanał opisany, bez hosta w labie.
-    # ip saddr 10.10.20.10 ip daddr 10.10.12.21 tcp dport 502 ct state new accept
+    # K3 · C05: panel operatora HMI A10 (Z3) steruje PLC odpylania po Modbus (T35). Modbus nie ma uwierzytelnienia,
+    # więc PLC chroni tylko ten kanał: 502 jest osiągalny wyłącznie z adresu panelu.
+    ip saddr 10.10.20.10 ip daddr 10.10.12.21 tcp dport 502 ct state new accept
+    # K4 · C06: panel operatora czyta telemetrię i wydaje komendy START/STOP przez lokalny broker A14 (N01, T35).
+    ip saddr 10.10.20.10 ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
 
     log prefix "fw-ot drop " flags all counter drop
   }

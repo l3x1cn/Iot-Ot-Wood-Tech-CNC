@@ -18,5 +18,10 @@ topic write wood-tech/hala1/odpylanie/stan
 # Most do A18 (T31) działa wewnątrz brokera: tematy telemetrii i stanu wypycha konfiguracja lab/v1/secrets/most-a14.conf,
 # a prawa konta most-a14 są po stronie A18 (idmz-acl).
 
-# Tematów komend (wood-tech/hala1/+/komenda) nie publikuje żadne konto w labie: START/STOP wydaje panel
-# operatora A10 (poza symulacją). Dzięki temu z przejętego biura ani z chmury nie da się wstrzyknąć komendy.
+# Panel operatora HMI A10 w strefie nadzoru Z3 (T35, kanał C06, przepływ N01): podgląd telemetrii i stanu
+# odpylania oraz komendy START/STOP. To jedyne konto z prawem zapisu w tematach komend (wood-tech/hala1/+/komenda),
+# więc obrabiarki, PLC, most ani bramka nie wydadzą komendy, a z biura, IDMZ i chmury nie ma drogi do A14.
+user hmi
+topic read wood-tech/hala1/+/telemetria
+topic read wood-tech/hala1/odpylanie/stan
+topic write wood-tech/hala1/+/komenda

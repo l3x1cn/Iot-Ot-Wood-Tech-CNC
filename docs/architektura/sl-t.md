@@ -80,7 +80,7 @@ W `v0` cały zakład to jedna strefa bez kontroli, więc osiągnięty poziom (SL
 | FR | SL-A w `v0` | Co podnosi poziom w `v1` | Co zostaje poniżej SL-T |
 |---|---|---|---|
 | FR1 | 0: broker anonimowy, Modbus i HTTP bez uwierzytelnienia | certyfikaty i TLS (T10), konta urządzeń (T11), mTLS (T25) | Modbus z natury nie uwierzytelnia; PLC chroni tylko conduit K3 z jednym klientem (środek kompensacyjny) |
-| FR2 | 0: każdy publikuje komendy i zapisuje cewki | ACL brokera (T11), komendy tylko z panelu (N01), kanał C05 jako jedyny dostęp do PLC | panel HMI jest poza symulacją, więc FR2 strefy Z3 opisujemy, ale nie testujemy |
+| FR2 | 0: każdy publikuje komendy i zapisuje cewki | ACL brokera (T11), komendy tylko z panelu (N01), kanał C05 jako jedyny dostęp do PLC; symulator panelu w Z3 z testami pozytywnymi i negatywnymi (T35) | kto przejmie panel w Z3, ten steruje maszynami i odpylaniem; Modbus nie rozróżnia klientów |
 | FR3 | 0: brak kontroli integralności | TLS na MQTT (T10), podpis wydania G-code i HTTPS na F04 i C01 (T30) | powtórzenie legalnego, podpisanego programu z wnętrza strefy (brak powiązania z maszyną) |
 | FR4 | 0: wszystko jawnym tekstem | TLS na MQTT (T10), HTTPS na F04 i C01 (T30), serwer projektów dostępny tylko w Z4 (T09) | projekty i G-code bez szyfrowania w spoczynku na A04 i A05 |
 | FR5 | 0: jedna płaska sieć | strefy i zapory z polityką drop (T09), bramka w IDMZ (T12) | ruch wewnątrz strefy nie jest filtrowany |

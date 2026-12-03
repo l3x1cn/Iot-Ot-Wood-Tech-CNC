@@ -8,7 +8,7 @@ export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
 V0 := docker compose -f lab/v0/compose.yaml --profile atak
 V1 := docker compose -f lab/v1/compose.yaml --profile atak
 # Usługi labu v1 bez przejętego komputera biurowego (biuro-pc ma profil `atak`).
-V1_USLUGI := fw-ot fw-it broker-lokalny broker-idmz cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt bramka
+V1_USLUGI := fw-ot fw-it broker-lokalny broker-idmz cnc-1 cnc-2 plc-odpylanie hmi serwer cad-stacja chmura-mqtt bramka
 
 # Obrazy labu (docker-bake.hcl). WT_REJESTR i WT_TAG wybierają nazwy obrazów w compose i skryptach;
 # BUDUJ=nie stawia lab z obrazów pobranych przez make pull (np. z GHCR), bez budowania.
@@ -29,7 +29,7 @@ ZBUDUJ := $(if $(filter tak,$(BUDUJ)),obrazy)
 UP := up -d --wait --wait-timeout 120
 CZAS ?= 60
 
-.PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka \
+.PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka test-hmi \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
         v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21
@@ -52,6 +52,7 @@ help:
 	@echo "make test-pki      testy TLS/PKI na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-bramka   testy bramki Node-RED do chmury na dzialajacym labie v1 (najpierw make v1-up-atak)"
+	@echo "make test-hmi      T35: panel HMI w Z3 steruje CNC i PLC, inne strefy nie (najpierw make v1-up-atak)"
 	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
 	@echo "make test-tampering-v1 T16: ten sam atak z biura i z wnetrza Z1 nieudany w v1 (najpierw make v1-up-atak)"
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
@@ -225,6 +226,11 @@ test-acl:
 test-bramka:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m bramka -v --junitxml=reports/junit-bramka.xml
+
+# T35: panel operatora HMI A10 w Z3 (podzbiór make test-v1): tests/security, marker hmi; najpierw make v1-up-atak.
+test-hmi:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m hmi -v --junitxml=reports/junit-hmi.xml
 
 # Eksperyment T16: podmiana G-code w locie udana w labie v0 (podzbiór make test-v0); najpierw make v0-up-atak.
 test-tampering:

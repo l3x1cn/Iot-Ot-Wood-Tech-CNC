@@ -96,6 +96,7 @@ make v1-status      # kontenery i pamięć
 make v1-logs        # logi symulatorów (JSON)
 make test-segmentacja  # testy: dozwolone kanały działają, z biura nie ma drogi do OT (najpierw v1-up-atak)
 make test-bramka       # testy: bramka Node-RED filtruje telemetrię do chmury (najpierw v1-up-atak)
+make test-hmi          # testy: panel HMI w Z3 steruje CNC i PLC, inne strefy nie (najpierw v1-up-atak)
 make v1-down
 make v1-analiza        # ten sam scenariusz ataku z biura co v0-analiza, nagrania stref i zrzuty (evidence/etap-3/); UWAGA: kasuje i nadpisuje migawkę dowodów Etapu 3 do czasu T34
 ```
@@ -114,6 +115,7 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 |---|---|---|
 | Z1 komórka CNC | 10.10.11.0/24 | `cnc-1` .11, `cnc-2` .12, `atakujacy-z1` .66 (przejęty, tylko profil `atak`) |
 | Z2 odpylanie | 10.10.12.0/24 | `plc-odpylanie` .21 |
+| Z3 nadzór | 10.10.20.0/24 | `hmi` .10 — panel operatora A10: Modbus do PLC (C05), komendy START/STOP przez A14 (C06) |
 | Z4 operacje | 10.10.30.0/24 | `broker-lokalny` (A14) .14, `serwer` .31 (HTTPS 443), `cad-stacja` .41 |
 | Z5 IDMZ | 10.10.35.0/24 | `broker-idmz` (A18) .14, `bramka` Node-RED (A15) .15 — czyta A18 i filtruje telemetrię do chmury, `sonda-z5` .66 (testowy, tylko profil `atak`) |
 | Z6 biuro | 10.10.40.0/24 | `biuro-pc` .66 (przejęty, tylko profil `atak`) |
@@ -121,7 +123,7 @@ Dwie zapory nftables z polityką `drop` w `forward` (przechodzi tylko ruch powro
 
 Zapory adresem interfejsu kończą każdą strefę: fw-ot ma .254 w Z1–Z4 i .253 w Z5, fw-it .254 w Z5/Z6 i
 203.0.113.2 w Z8. Kanały zrealizowane w labie: CAD → obrabiarki (podpisany G-code po HTTPS 8443), obrabiarki i PLC →
-lokalny broker A14 (MQTT 8883, TLS), A14 → A18 (most MQTT, C07), bramka IDMZ → chmura (C09), biuro → internet (443/587/993).
+lokalny broker A14 (MQTT 8883, TLS), panel HMI → PLC (Modbus 502, C05) i → A14 (MQTT 8883, C06), A14 → A18 (most MQTT, C07), bramka IDMZ → chmura (C09), biuro → internet (443/587/993).
 
 ### Co zmienia się względem v0
 
@@ -133,6 +135,8 @@ lokalny broker A14 (MQTT 8883, TLS), A14 → A18 (most MQTT, C07), bramka IDMZ �
    obrabiarka); obrabiarka wczytuje tylko program z poprawnym podpisem.
 5. KO12: z IDMZ nie otwiera się żadne połączenie do stref OT; dane do IDMZ wypycha lokalny broker A14 mostem
    do brokera A18.
+6. T35: sterować wolno tylko z panelu operatora HMI A10 w strefie nadzoru Z3. Panel jest jedynym klientem
+   Modbus PLC odpylania (C05) i jedynym kontem MQTT z prawem zapisu komend START/STOP (C06).
 
 MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery mają certyfikaty z własnego CA
 (`lab/v1/certs/`, `make v1-certs`), a konta i hasła generuje `make v1-passwd` (`lab/v1/secrets/`) — klucze i
@@ -150,6 +154,18 @@ subskrybuje chmury (F07), więc z chmury nie ma drogi powrotnej do OT. Przepływ
 `lab/v1/bramka/` (`flows.json`, `settings.js` bez edytora i API admina, `flows_cred.json` z `${ENV}` zamiast
 haseł). Node-RED działa jako `node-red`, a `NET_ADMIN` służy tylko skryptowi startowemu do ustawienia trasy
 przez fw-it. Testy: `make test-bramka`.
+
+Panel operatora HMI A10 (T35, usługa `hmi` w Z3) w tle co 5 s czyta stan PLC po Modbus i subskrybuje
+telemetrię oraz stan odpylania na A14 (konto `hmi`). Komendę i zapis cewki wydaje operator:
+
+```bash
+docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi komenda cnc-1 STOP   # albo START
+docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi cewka 1 0            # 0 wentylator, 1 przepustnica
+```
+
+Obrabiarka zapisuje komendę jako `komenda_mqtt`, a PLC zmianę cewki jako `zmiana_cewek`. Z innych stref ta sama
+komenda nie dociera: do A14 nie ma połączenia (TIMEOUT na fw-ot), a konto obrabiarki nie ma w ACL prawa zapisu
+komend. Modbus 502 z innych stref kończy się TIMEOUT. Testy: `make test-hmi`.
 
 Podpis wydania G-code (T30, KO11) generuje `make v1-podpisy` (wołają go `v1-up*`): klucz Ed25519 i podpisy
 programów z `lab/wspolne/projekty` trafiają do `lab/v1/secrets/podpis/` (poza repo). Serwer podaje programy

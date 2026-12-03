@@ -14,7 +14,8 @@
 # z własnego CA (lab/v1/certs; certy z tego CA mają też serwer projektów i obrabiarki cnc-1 i cnc-2), a hasła
 # i pliki haseł generuje make v1-passwd (lab/v1/secrets, poza repo); każde urządzenie publikuje i czyta tylko
 # swoje tematy. Bramkę Node-RED do chmury daje T12.
-# Kanały C05/C06/C08/C10 dotyczą aktywów poza symulacją.
+# Panel operatora HMI A10 w strefie nadzoru Z3 (T35) to jedyna legalna ścieżka sterowania: Modbus do PLC odpylania
+# (C05) i komendy START/STOP przez A14 kontem `hmi` (C06). Kanały C08 i C10 dotyczą aktywów poza symulacją.
 # G-code idzie po HTTPS z podpisem wydania (KO11, T30): serwer A04 podaje program i podpis (443), stacja CAD
 # wysyła je na obrabiarki (8443), a obrabiarka wczytuje tylko program z poprawnym podpisem. Kanał C07 jest
 # pushem (KO12, T31): lokalny broker A14 sam wypycha telemetrię i stan mostem do brokera A18 w IDMZ,
@@ -200,6 +201,29 @@ services:
     env_file: [./secrets/plc-odpylanie.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z2-odpylanie: { ipv4_address: 10.10.12.21 } }
     depends_on: [fw-ot, broker-lokalny]
+
+  # A10: panel operatora HMI w strefie nadzoru (Z3, T35). Jedyna legalna ścieżka sterowania w v1: Modbus do PLC
+  # odpylania (C05, fw-ot przepuszcza 502 tylko z tego adresu) oraz podgląd i komendy START/STOP przez lokalny
+  # broker A14 kontem `hmi` (C06, przepływ N01; tylko to konto ma w ACL zapis w tematach komend). W tle panel
+  # czyta PLC co OKRES s i subskrybuje telemetrię; komendę i zapis cewki wydaje operator:
+  #   docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi komenda cnc-1 STOP
+  #   docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi cewka 1 0
+  hmi:
+    <<: *sim
+    hostname: hmi
+    command: ["python", "-m", "wtsim.hmi"]
+    healthcheck: *zdrowie-sim
+    environment:
+      BRAMA: 10.10.20.254
+      HMI_ID: hmi
+      PLC_HOST: 10.10.12.21
+      MQTT_HOST: 10.10.30.14
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      OKRES: "5"
+    env_file: [./secrets/hmi.env]   # MQTT_USER/MQTT_PASSWORD konta panelu (T35, poza repo)
+    networks: { z3-nadzor: { ipv4_address: 10.10.20.10 } }
+    depends_on: [fw-ot, broker-lokalny, plc-odpylanie]
 
   # A04: serwer projektów. W strefie operacji razem ze stacją CAD/CAM (przepływ F04 w jednej strefie).
   serwer:

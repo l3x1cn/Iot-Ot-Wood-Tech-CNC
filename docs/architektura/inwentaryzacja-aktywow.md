@@ -42,7 +42,7 @@ Poziom Purdue wynika z funkcji aktywa, a nie z miejsca w sieci. W `v0` sieć teg
 | A07 | Router zakładowy z NAT | `router` | L4 (brzeg z L5) | 10.10.0.254, 203.0.113.2 | routing IPv4 i NAT (nftables), bez filtrowania | IT | Wysoka |
 | A08 | Sieć zakładu: wspólny przełącznik biura, serwerowni i hali | sieć `zaklad` | L1–L4 (wspólna) | 10.10.0.0/24 | Ethernet; cały ruch lokalny (HTTP, Modbus TCP, MQTT) | IT | Krytyczna |
 | A09 | Broker MQTT w chmurze | `chmura-mqtt` | L5 | 203.0.113.10 | MQTT 1883/tcp, bez TLS, anonimowy, bez ACL | OT | Krytyczna |
-| A10 | Panele HMI operatorów (obrabiarki, szafa odpylania) | poza symulacją | L2 | — | lokalne sterowanie maszynami i odpylaniem (Modbus TCP 502/tcp do A03); w labie START/STOP idzie tylko przez MQTT | OT | Wysoka |
+| A10 | Panele HMI operatorów (obrabiarki, szafa odpylania) | poza symulacją | L2 | — | lokalne sterowanie maszynami i odpylaniem (Modbus TCP 502/tcp do A03); w labie START/STOP idzie tylko przez MQTT; w `v1` symulator `hmi` w strefie Z3 (T35) | OT | Wysoka |
 | A11 | Węzeł ESP32 z czujnikiem prądu wrzeciona | poza symulacją | L1 (L0: przekładnik prądowy) | — | Wi-Fi, MQTT; w `v1` emulowany w QEMU (Etap 5) | OT | Wysoka |
 | A12 | Wi-Fi biura i hali z telefonami pracowników | poza symulacją | L4 | — | Wi-Fi z hasłem wspólnym, ta sama pula adresów co hala | IT | Wysoka |
 | A13 | Harmonogramy produkcji (ERP albo arkusze) | poza symulacją | L4 | — | HTTPS, udział plików | IT | Średnia |
