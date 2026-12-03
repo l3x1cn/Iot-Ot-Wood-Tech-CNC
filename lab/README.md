@@ -167,7 +167,7 @@ docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi cewka 1 0    
 
 Obrabiarka zapisuje komendę jako `komenda_mqtt`, a PLC zmianę cewki jako `zmiana_cewek`. Z innych stref ta sama
 komenda nie dociera: do A14 nie ma połączenia (TIMEOUT na fw-ot), a konto obrabiarki nie ma w ACL prawa zapisu
-komend. Modbus 502 z innych stref kończy się TIMEOUT. Testy: `make test-hmi`.
+komend. Modbus 502 z innych stref kończy się TIMEOUT na fw-ot (z biura NIEOSIAGALNY, bo fw-it nie ma trasy do OT). Testy: `make test-hmi`.
 
 Podpis wydania G-code (T30, KO11) generuje `make v1-podpisy` (wołają go `v1-up*`): klucz Ed25519 i podpisy
 programów z `lab/wspolne/projekty` trafiają do `lab/v1/secrets/podpis/` (poza repo). Serwer podaje programy
