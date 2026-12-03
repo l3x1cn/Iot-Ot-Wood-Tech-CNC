@@ -55,7 +55,7 @@ do_sekundy() {
 
 mkdir -p "$OUT"
 rm -f "$OUT"/v1-*.pcap "$OUT"/zrzut-v1-*.txt "$KONSOLA" "$OUT/logi-labu-v1.txt" "$OUT/zapory-v1.txt"
-make v1-certs v1-passwd v1-podpisy obrazy
+make v1-certs v1-podpisy obrazy
 "${V1[@]}" up --no-start
 for most in "${!SIECI[@]}"; do
   docker run -d --rm --no-healthcheck --name "wt-analiza-$most" --net host --cap-add NET_RAW --cap-add NET_ADMIN \

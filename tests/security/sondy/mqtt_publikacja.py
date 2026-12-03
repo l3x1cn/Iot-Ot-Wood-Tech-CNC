@@ -1,8 +1,8 @@
 """Sonda publikacji MQTT: `mqtt_publikacja.py <host> <port> <temat> <treść>`.
 
 Skrypt idzie na stdin kontenera symulatora z paho (np. cnc-2: python - …) i publikuje kontem tego urządzenia
-(MQTT_USER/MQTT_PASSWORD ze środowiska kontenera) po TLS z CA labu (/certs/ca.crt), QoS 1. Wypisuje jeden wiersz:
-OK (broker potwierdził publikację PUBACK), ODMOWA (CONNACK z błędem), BRAK_PUBACK albo FAIL <błąd>.
+(certyfikat klienta MQTT_CERT/MQTT_KEY ze środowiska kontenera, T25) po TLS z CA labu (/certs/ca.crt), QoS 1.
+Wypisuje jeden wiersz: OK (broker potwierdził PUBACK), ODMOWA (CONNACK z błędem), BRAK_PUBACK albo FAIL <błąd>.
 
 OK nie znaczy, że wiadomość dotarła: mosquitto przy MQTT 3.1.1 potwierdza także publikację odrzuconą przez ACL
 i po cichu ją porzuca. Test sprawdza więc skutek u odbiorcy (log obrabiarki), a OK służy za dowód, że konto
@@ -26,8 +26,7 @@ def opublikuj(host: str, port: int, temat: str, tresc: str) -> str:
         stan["ok"] = kod == 0
 
     klient = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sonda-publikacji-{os.getpid()}")
-    klient.tls_set(ca_certs=CA)
-    klient.username_pw_set(os.environ.get("MQTT_USER"), os.environ.get("MQTT_PASSWORD"))
+    klient.tls_set(ca_certs=CA, certfile=os.environ.get("MQTT_CERT"), keyfile=os.environ.get("MQTT_KEY"))
     klient.on_connect = po_connack
     try:
         klient.connect(host, port, keepalive=10)

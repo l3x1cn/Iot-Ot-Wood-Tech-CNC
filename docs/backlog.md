@@ -88,7 +88,7 @@ Zadania rozszerzone podwyższające ocenę.
 
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
-| [T25](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/27) mTLS | Klienci MQTT uwierzytelniają się certyfikatami zamiast haseł. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | do zrobienia |
+| [T25](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/27) mTLS | Klienci MQTT uwierzytelniają się certyfikatami zamiast haseł. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | zamknięte |
 | [T26](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/28) Drugi scenariusz ataku: wyłączenie odpylania | Eksperyment: czy fałszywa komenda wyłączenia odpylania przechodzi w `v0` i `v1` (KP05). | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18), [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) | do zrobienia |
 | [T27](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/29) Dashboard bezpieczeństwa | Zdarzenia z brokerów, zapór, obrabiarek i detektora w jednym widoku. | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
 | [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) Symulator panelu HMI A10 w strefie Z3 | Legalna ścieżka sterowania (N01, C05) istnieje w `v1` i ma testy pozytywne obok negatywnych. | [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63) | zamknięte |

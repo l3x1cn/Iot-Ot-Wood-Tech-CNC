@@ -9,9 +9,9 @@
   {
     "id": "tls_ca",
     "type": "tls-config",
-    "name": "CA labu",
-    "cert": "",
-    "key": "",
+    "name": "CA labu i certyfikat klienta bramka (T25, mTLS)",
+    "cert": "/certs/klient/bramka.crt",
+    "key": "/certs/klient/bramka.key",
     "ca": "/data/certs/ca.crt",
     "certname": "",
     "keyname": "",

@@ -72,14 +72,15 @@ Każda kontrola jest w repozytorium i ma test na działającym labie `v1` albo d
 | KO02 | kanał C01: programy na port 8443 obrabiarek wysyła tylko stacja CAD/CAM | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_cad_wysyla_gcode_na_obrabiarki`, `test_v1_segmentacja.py::test_segmentacja_api_cnc_niedostepne_z_biura` |
 | KO03 | PLC odpylania sam w strefie Z2, Modbus 502 tylko kanałem C05 z panelu HMI A10 w Z3 | T09, T35 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/compose.yaml` | `test_v1_segmentacja.py::test_segmentacja_modbus_plc_niedostepny_z_biura`, `test_v1_hmi.py::test_hmi_zapisuje_cewke_plc`, `test_v1_hmi.py::test_modbus_z_innej_strefy_timeout` |
 | KO04 | serwer projektów osiągalny tylko w strefie Z4 | T09 | `lab/v1/fw-ot/nftables.nft` | `test_v1_segmentacja.py::test_segmentacja_serwer_projektow_niedostepny_z_biura` |
-| KO05 | MQTT tylko po TLS na 8883 we wszystkich trzech brokerach (A14, A18, A09), certyfikaty z własnego CA | T10, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_tls.py::test_broker_lokalny_przyjmuje_tls_z_konta`, `test_v1_tls.py::test_broker_lokalny_odrzuca_jawne_mqtt` |
-| KO06 | konta urządzeń we wszystkich trzech brokerach (A14, A18, A09), bez klientów anonimowych | T11, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_acl.py::test_broker_odrzuca_anonimowe`, `test_v1_acl.py::test_broker_odrzuca_zle_haslo` |
+| KO05 | MQTT tylko po TLS na 8883 we wszystkich trzech brokerach (A14, A18, A09), certyfikaty z własnego CA | T10, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_tls.py::test_broker_lokalny_przyjmuje_tls_z_certyfikatem`, `test_v1_tls.py::test_broker_lokalny_odrzuca_jawne_mqtt` |
+| KO06 | konta urządzeń we wszystkich trzech brokerach (A14, A18, A09), bez klientów anonimowych; od T25 kontem jest CN certyfikatu klienta (KO13) | T11, T31 | `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf` | `test_v1_mtls.py::test_broker_wymaga_certyfikatu_klienta_z_ca_labu` |
 | KO07 | ACL tematów: urządzenie pisze i czyta tylko swoje tematy, most A14 tylko wypycha telemetrię i stan, bramka w IDMZ tylko czyta, tematy komend publikuje tylko konto panelu HMI A10 (kanał C06 z Z3) | T11, T31, T35 | `lab/v1/mosquitto/acl`, `lab/v1/mosquitto/idmz-acl` | `test_v1_acl.py::test_publikacja_tylko_wlasnych_tematow`, `test_v1_acl.py::test_odczyt_tylko_wlasnych_tematow`, `test_v1_hmi.py::test_hmi_zatrzymuje_i_uruchamia_cnc_1`, `test_v1_hmi.py::test_komenda_z_konta_obrabiarki_odrzucona` |
 | KO08 | bramka Node-RED w IDMZ jedynym wyjściem do chmury: wybiera pola, nie subskrybuje chmury, a w chmurze klient tylko czyta | T12 | `lab/v1/bramka/flows.json`, `lab/v1/mosquitto/chmura-acl` | `test_v1_bramka.py::test_bramka_wybiera_pola`, `test_v1_bramka.py::test_surowe_tematy_nie_wychodza_do_chmury`, `test_v1_segmentacja.py::test_telemetria_nie_idzie_do_chmury` |
 | KO09 | lokalny broker A14 w strefie Z4: maszyny pracują i raportują bez chmury, a z biura broker jest nieosiągalny | T09, T10 | `lab/v1/compose.yaml` | `test_v1_segmentacja.py::test_telemetria_na_lokalnym_brokerze`, `test_v1_segmentacja.py::test_segmentacja_lokalny_broker_niedostepny_z_biura` |
 | KO10 | liczniki odrzuconych pakietów na zaporach (`counter`) i logi połączeń brokerów z nazwą konta; zapis odrzuceń do logu nie jest wdrożony (reguła `log` w przestrzeni nazw kontenera bez `nf_log_all_netns` nic nie zapisuje), w labie są tylko liczniki | T09, T11 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf` | `evidence/etap-3/zapory-v1.txt`, `evidence/etap-3/logi-labu-v1.txt` |
 | KO11 | G-code podpisany przy wydaniu (Ed25519 nad nazwą i treścią): obrabiarka wczytuje tylko program z poprawnym podpisem, a F04 i C01 idą po HTTPS z certyfikatami z CA labu | T30 | `lab/obrazy/sim/wtsim/podpis.py`, `lab/obrazy/sim/wtsim/cnc.py`, `lab/v1/fw-ot/nftables.nft` | `test_v1_podpis.py::test_cnc_odrzuca_program_bez_podpisu`, `test_v1_podpis.py::test_cnc_odrzuca_zmieniony_program`, `test_v1_tampering.py::test_podmiana_z_wnetrza_z1_nie_przechodzi` |
-| KO12 | kanał C07 jako push: lokalny broker A14 wypycha dane mostem do brokera A18 w IDMZ, a fw-ot nie przepuszcza żadnego połączenia otwieranego z IDMZ do OT; most pomija ACL (wynika to ze źródeł mosquitto 2.0.22), więc wszystko, co przychodzi z A18 do A14, jest mapowane pod prefiks `kwarantanna/` i nie pasuje do żadnej subskrypcji komend; sprawdza to test w CI | T31 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/gen-secrets.sh` | `test_v1_segmentacja.py::test_idmz_nie_otwiera_polaczen_do_ot`, `test_v1_segmentacja.py::test_a14_wypycha_dane_do_idmz`, `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz` |
+| KO12 | kanał C07 jako push: lokalny broker A14 wypycha dane mostem do brokera A18 w IDMZ, a fw-ot nie przepuszcza żadnego połączenia otwieranego z IDMZ do OT; most pomija ACL (wynika to ze źródeł mosquitto 2.0.22), więc wszystko, co przychodzi z A18 do A14, jest mapowane pod prefiks `kwarantanna/` i nie pasuje do żadnej subskrypcji komend; sprawdza to test w CI | T31 | `lab/v1/fw-ot/nftables.nft`, `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/most-a14.conf` | `test_v1_segmentacja.py::test_idmz_nie_otwiera_polaczen_do_ot`, `test_v1_segmentacja.py::test_a14_wypycha_dane_do_idmz`, `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz` |
+| KO13 | wzajemne uwierzytelnianie TLS (mTLS) wszystkich klientów MQTT zamiast haseł: brokery A14, A18 i A09 wpuszczają tylko klienta z certyfikatem z CA labu (`require_certificate`), a CN certyfikatu jest kontem w ACL (`use_identity_as_username`); most A14 → A18 i bramka też logują się certyfikatem | T25 | `lab/v1/certs/gen-certs.sh`, `lab/v1/mosquitto/mosquitto.conf`, `lab/v1/mosquitto/idmz.conf`, `lab/v1/mosquitto/chmura.conf`, `lab/v1/mosquitto/most-a14.conf` | `test_v1_mtls.py::test_broker_wymaga_certyfikatu_klienta_z_ca_labu`, `test_v1_acl.py::test_publikacja_tylko_wlasnych_tematow` |
 
 ## Kontrole planowane
 
@@ -87,7 +88,6 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 
 | ID | Kontrola | Zadanie |
 |---|---|---|
-| KP02 | wzajemne uwierzytelnianie certyfikatami (mTLS) wszystkich klientów MQTT zamiast haseł | T25 |
 | KP03 | zbieranie logów incydentu z obrabiarek, PLC, brokera i zapór oraz ich podgląd | T17, T27 |
 | KP04 | lokalna detekcja anomalii prądu wrzeciona na ESP32 z alarmem bez chmury | T19, T20, T21 |
 | KP05 | sprawdzenie, czy fałszywa komenda wyłączenia odpylania przechodzi w `v1` | T26 |
@@ -111,7 +111,7 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG12 | F05 | D | blokada wysyłki programów, przestój obrabiarek | T0814, T0828 | średnie | KO01, KO02 | niskie | — |
 | ZG13 | F06 | I | odczyt danych zakładu w brokerze w chmurze przez dowolnego klienta | T0883, T0882 | średnie | KO06, KO08 | niskie | — |
 | ZG14 | F07 | T | komenda z internetu przez broker w chmurze trafia na obrabiarkę | T0883, T0855, T0831 | wysokie | KO01, KO08 | niskie | — |
-| ZG15 | F08 | T | fałszywe pomiary prądu ukrywają przeciążenie wrzeciona | T0856, T0832 | średnie | KO05, KO06 | średnie | T21, KP02, KP04 |
+| ZG15 | F08 | T | fałszywe pomiary prądu ukrywają przeciążenie wrzeciona | T0856, T0832 | średnie | KO05, KO06, KO13 | średnie | T21, KP04 |
 | ZG16 | F09 | T | zapis cewki wyłącza wentylator albo zamyka przepustnicę: pył powyżej progu alarmu | T0855, T0836, T0831, T0880 | wysokie | KO03 | średnie | T26, KP05 |
 | ZG17 | F09 | D | zalanie PLC połączeniami Modbus, panel traci sterowanie odpylaniem | T0814, T0813 | wysokie | KO03 | niskie | — |
 | ZG18 | F10 | T | złośliwy załącznik albo strona przejmuje komputer biurowy | T0865, T0817 | wysokie | KO01 | średnie | poza zakresem OT: biuro ma SL-T 1 (T06), OT chroni granica (T05) |
@@ -129,7 +129,7 @@ Kontrole, których w `v1` jeszcze nie ma. Zajmują się zagrożeniami, które po
 | ZG30 | A09 | S | anonimowy klient brokera w chmurze publikuje w imieniu obrabiarki | T0883, T0856 | wysokie | KO05, KO06 | niskie | — |
 | ZG31 | A09 | E | przejęty broker w chmurze steruje zakładem | T0883, T0855 | wysokie | KO08 | niskie | — |
 | ZG32 | A09 | D | niedostępność brokera w chmurze | T0815 | średnie | KO09 | niskie | — |
-| ZG33 | A14 | S | skradzione hasło urządzenia pozwala publikować w jego imieniu | T0859, T0856 | — | KO06, KO07 | średnie | T25, KP02 |
+| ZG33 | A14 | S | skradzione hasło urządzenia pozwala publikować w jego imieniu | T0859, T0856 | — | KO06, KO07, KO13 | niskie | — |
 | ZG34 | A15 | E | przejęta bramka w IDMZ jako przyczółek do OT | T0886, T0866 | — | KO12, KO01 | niskie | — |
 | ZG35 | A12 | S | obcy telefon w Wi-Fi hali ze wspólnym hasłem jest w sieci maszyn | T0860 | wysokie | KO01 | średnie | strefa Z7 poza symulacją, opis w T05 |
 | ZG36 | D1 | T | zmieniony plik `.nc` na serwerze projektów trafia na maszyny; bez klucza wydania nie da się go podpisać | T0873, T0843 | wysokie | KO04, KO11 | niskie | — |
@@ -146,8 +146,8 @@ Liczba zagrożeń według ryzyka:
 | Ryzyko | v0 | v1 |
 |---|---|---|
 | wysokie | 24 | 0 |
-| średnie | 12 | 10 |
-| niskie | 2 | 31 |
+| średnie | 12 | 9 |
+| niskie | 2 | 32 |
 | — | 3 | 0 |
 
 Według kategorii STRIDE:
@@ -161,7 +161,7 @@ Według kategorii STRIDE:
 | D | 6 |
 | E | 5 |
 
-Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–KO04) zamyka drogę z biura, z Wi-Fi i z internetu, TLS, konta i ACL (KO05–KO07) zamykają MQTT, podpis wydania i HTTPS (KO11) zamykają podmianę G-code, a push C07 (KO12) odcina IDMZ od OT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT.
+Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–KO04) zamyka drogę z biura, z Wi-Fi i z internetu, TLS, konta na certyfikatach klientów i ACL (KO05–KO07, KO13) zamykają MQTT, podpis wydania i HTTPS (KO11) zamykają podmianę G-code, a push C07 (KO12) odcina IDMZ od OT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT.
 
 ## Ryzyko szczątkowe
 
@@ -171,5 +171,5 @@ Po `v1` nie zostaje żadne zagrożenie z ryzykiem wysokim. Segmentacja (KO01–K
    - *Rekomendacja produkcyjna:* izolacja portów (protected ports albo private VLAN) na switchu komórki; to treść kontroli KP06.
    - *W labie świadomie niewdrożone* (zakres dydaktyczny, decyzja zespołu w T36, PR #70): KP06 zostaje rekomendacją, nie zadaniem labu.
 3. **Modbus nie ma uwierzytelnienia (ZG16, ZG26, ZG38).** PLC chroni tylko kanał C05 z jednym klientem: panelem HMI A10 w strefie Z3 (T35). Testy pokazują, że z Z1, Z4, Z5 i Z6 połączenie z 502 kończy się TIMEOUT, ale kto przejmie panel, ten zapisze cewki bez żadnego uwierzytelnienia. Drugi scenariusz ataku na odpylanie (T26) porówna to z `v0`.
-4. **Hasła zamiast certyfikatów klientów (ZG33).** Skradzione hasło urządzenia działa z każdego hosta w strefie, z której jest kanał do brokera. Zamyka to mTLS (T25).
+4. **Klucz klienta na przejętym urządzeniu (ZG33).** Od T25 brokery wpuszczają tylko klienta z certyfikatem z CA labu (KO13), więc samo hasło nic nie daje. Kto przejmie urządzenie, ma jego klucz i publikuje w jego imieniu, ale tylko w granicach ACL (KO07). Odwoływania certyfikatów (CRL) w labie nie ma.
 5. **Brak śladów do rozliczenia (ZG23, ZG27).** Zapory liczą odrzucone pakiety, a brokery logują połączenia, ale obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera [T17](eksperymenty/t17-logi-incydentu.md): ślady podmiany G-code z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy Z1 w jednej osi czasu; podgląd na bieżąco da T27.

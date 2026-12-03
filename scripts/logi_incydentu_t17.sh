@@ -60,7 +60,7 @@ skroty_cnc1() {
     cut -d'"' -f4
 }
 
-make v1-certs v1-passwd v1-podpisy obrazy
+make v1-certs v1-podpisy obrazy
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120
 echo "[T17] czekam na pierwszy legalny program na cnc-1 (przez zaporę OT)"
 for _ in $(seq 1 50); do
@@ -74,13 +74,16 @@ docker run -d --rm --no-healthcheck --name wt-t17-z1 --net host --cap-add NET_RA
 
 # Telemetria z brokera A18 (wypychana tam mostem z A14): subskrypcja kontem `bramka` (w ACL tylko odczyt
 # telemetrii), znacznik czasu (%I) to chwila odbioru na A18.
-# Hasło czytamy z lab/v1/secrets (poza repo); do dowodów trafia tylko treść wiadomości.
-HASLO=$(grep '^MQTT_PASSWORD=' lab/v1/secrets/bramka.env | cut -d= -f2)
+# T25 (mTLS): A18 wpuszcza tylko z certyfikatem klienta z CA labu, więc certyfikat konta `bramka`
+# (lab/v1/certs/klienci, poza repo) trafia na czas nagrania do /tmp kontenera broker-idmz.
+KLIENT=lab/v1/certs/klienci/bramka
+for plik in bramka.crt bramka.key; do
+  "${COMPOSE[@]}" exec -T broker-idmz sh -c "mkdir -p /tmp/klient && cat > /tmp/klient/$plik" <"$KLIENT/$plik"
+done
 "${COMPOSE[@]}" exec -T broker-idmz timeout "$CZAS" mosquitto_sub -h 10.10.35.14 -p 8883 \
-  --cafile /mosquitto/certs/ca.crt -u bramka -P "$HASLO" -t 'wood-tech/hala1/+/telemetria' \
-  -F '%I\t%t\t%p' >"$OUT/t17-telemetria.tsv" 2>/dev/null </dev/null &
+  --cafile /mosquitto/certs/ca.crt --cert /tmp/klient/bramka.crt --key /tmp/klient/bramka.key \
+  -t 'wood-tech/hala1/+/telemetria' -F '%I\t%t\t%p' >"$OUT/t17-telemetria.tsv" 2>/dev/null </dev/null &
 TELEMETRIA=$!
-unset HASLO
 
 sleep 3
 migawka "przed atakiem"

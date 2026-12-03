@@ -13,6 +13,7 @@ import pytest
 KORZEN = Path(__file__).resolve().parents[2]
 PROGRAM = KORZEN / "lab/wspolne/projekty/blat-stolu.nc"
 SONDY = KORZEN / "tests/security/sondy"
+KLIENCI_MQTT = KORZEN / "lab/v1/certs/klienci"  # certyfikaty klientów MQTT (T25, make v1-certs; klucze poza repo)
 
 
 class Lab:
@@ -102,11 +103,42 @@ def polacz_tcp(lab: Lab, usluga: str, host: str, port: int, *, python: str = "py
     return _ostatni_wiersz(wynik)
 
 
+def wgraj_certyfikat(
+    lab: Lab, usluga: str, konto: str, *, zrodlo: Path = KLIENCI_MQTT, nazwa: str | None = None
+) -> tuple[str, str]:
+    """Kopiuje certyfikat i klucz klienta `konto` (zrodlo/<konto>/<konto>.crt|.key) do /tmp/mtls w kontenerze.
+
+    Zwraca ścieżki (certyfikat, klucz) w kontenerze. `nazwa` rozróżnia kopie, np. certyfikat z obcego CA.
+    Pliki trafiają przez stdin `docker compose exec`, więc klucze nie są montowane na stałe w usługach.
+    """
+    nazwa = nazwa or konto
+    sciezki = []
+    for rozszerzenie in ("crt", "key"):
+        cel = f"/tmp/mtls/{nazwa}.{rozszerzenie}"
+        tresc = (zrodlo / konto / f"{konto}.{rozszerzenie}").read_text(encoding="utf-8")
+        wynik = lab.exec(usluga, "sh", "-c", f"mkdir -p /tmp/mtls && cat > {cel}", wejscie=tresc)
+        assert wynik.returncode == 0, f"{usluga}: nie udało się zapisać {cel}: {wynik.stderr.strip()}"
+        sciezki.append(cel)
+
+    return sciezki[0], sciezki[1]
+
+
 def polacz_mqtt(
-    lab: Lab, host: str, port: int, *, tls: bool, konto: tuple[str, str] | None = None, usluga: str = "cad-stacja"
+    lab: Lab,
+    host: str,
+    port: int,
+    *,
+    tls: bool,
+    certyfikat: tuple[str, str] | None = None,
+    konto: tuple[str, str] | None = None,
+    usluga: str = "cad-stacja",
 ) -> str:
-    """Połączenie MQTT z kontenera `usluga`: OK, ODMOWA, BRAK_CONNACK albo FAIL <błąd> (sondy/mqtt_polaczenie.py)."""
-    argumenty = [host, str(port), "tak" if tls else "nie", *(konto or ())]
+    """Połączenie MQTT z kontenera `usluga`: OK, ODMOWA, BRAK_CONNACK albo FAIL <błąd> (sondy/mqtt_polaczenie.py).
+
+    `certyfikat` to ścieżki (certyfikat, klucz) klienta w kontenerze (wgraj_certyfikat), `konto` to
+    (użytkownik, hasło) — od T25 brokery v1 haseł nie sprawdzają, konto służy testom negatywnym.
+    """
+    argumenty = [host, str(port), "tak" if tls else "nie", *(certyfikat or ("-", "-")), *(konto or ())]
     wynik = lab.exec(usluga, "python", "-", *argumenty, timeout=45, wejscie=sonda("mqtt_polaczenie"))
 
     return _ostatni_wiersz(wynik)
