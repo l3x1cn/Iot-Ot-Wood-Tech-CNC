@@ -1,6 +1,6 @@
 # Sprawozdania cząstkowe
 
-Po każdym etapie dodajemy tu krótkie sprawozdanie (1–2 strony), które oddajemy prowadzącemu. Sprawozdanie końcowe (`docs/sprawozdanie-koncowe.md`) składamy z tych plików.
+Po każdym etapie dodajemy tu krótkie sprawozdanie (1–2 strony), które oddajemy prowadzącemu. [Sprawozdanie końcowe](../sprawozdanie-koncowe.md) składamy z tych plików.
 
 | Plik | Etap |
 |---|---|
