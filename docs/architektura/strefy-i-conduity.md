@@ -24,13 +24,14 @@ Etap 2, zadanie T05. Dokument dzieli zakład na strefy i łączące je conduity 
 | Z7 | Wi-Fi pracowników * | L4 | A12 | 10.10.45.0/24 | IT | prywatne telefony poza kontrolą zakładu; mają tylko internet |
 | Z8 | internet i chmura | L5 | A09, E1, E2 | 203.0.113.0/24 | zewnętrzna | poza kontrolą zakładu; konto w brokerze A09 należy do OT |
 
-\* poza symulacją. Router A07 staje się zaporą fw-it, a wspólna sieć A08 znika, bo zastępują ją sieci stref. Zapory należą do conduitów, nie do stref. ESP32 (A11) przechodzi z Wi-Fi biura do strefy komórki: w zakładzie przez osobną sieć Wi-Fi OT albo kabel, w labie jako emulator QEMU w sieci Z1 (Etap 5).
+\* poza symulacją. Panel HMI A10 jest w `v0` poza symulacją, a w `v1` działa jako symulator `hmi` w strefie Z3 (T35). Router A07 staje się zaporą fw-it, a wspólna sieć A08 znika, bo zastępują ją sieci stref. Zapory należą do conduitów, nie do stref. ESP32 (A11) przechodzi z Wi-Fi biura do strefy komórki: w zakładzie przez osobną sieć Wi-Fi OT albo kabel, w labie jako emulator QEMU w sieci Z1 (Etap 5).
 
 ## Nowe i zmienione aktywa
 
 | ID | Aktywo | Purdue | Strefa | Właściciel | Zadanie | W labie |
 |---|---|---|---|---|---|---|
 | A07 | zapora fw-it: dotychczasowy router z NAT, teraz z polityką drop | L3.5–L5 | — | IT | T09 | `fw-it` |
+| A10 | panel operatora HMI: w `v1` symulator w strefie nadzoru, jedyny klient Modbus PLC (C05) i jedyne konto MQTT z prawem zapisu komend (C06) | L2 | Z3 | OT | T35 | `hmi` |
 | A14 | lokalny broker MQTT (Mosquitto, tylko TLS na 8883, ACL) | L3 | Z4 | OT | T10, T11 | `broker-lokalny` |
 | A15 | bramka Node-RED: czyta broker A18 w IDMZ, filtruje i agreguje dane, wysyła je do chmury | L3.5 | Z5 | OT | T12, T31 | `bramka` |
 | A16 | zapora fw-ot (nftables) | L1–L3.5 | — | OT | T09 | `fw-ot` |
@@ -77,7 +78,7 @@ flowchart TB
         A14(["A14 lokalny broker MQTT"])
     end
     subgraph Z3["Z3 · L2 nadzór"]
-        A10(["A10 panele HMI *"])
+        A10(["A10 panel HMI"])
     end
     subgraph L1["L0–L1 · komórka"]
         subgraph Z1["Z1 komórka CNC"]
@@ -130,7 +131,7 @@ Obie zapory działają w rodzinie `inet` (IPv4 i IPv6) z polityką drop w łańc
 
 ## Kanały
 
-Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierunek: tylko ta strona otwiera połączenie. Kanały z `*` nie mają jeszcze odpowiednika w labie `v1`, bo dotyczą aktywów poza symulacją albo z Etapu 5. Przepływy `N` są nowe w `v1` i opisuje je tabela pod listą kanałów.
+Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierunek: tylko ta strona otwiera połączenie. Kanały z `*` nie mają jeszcze odpowiednika w labie `v1`, bo dotyczą aktywów poza symulacją albo z Etapu 5. Kanały panelu HMI (C05, C06) mają reguły od T35. Przepływy `N` są nowe w `v1` i opisuje je tabela pod listą kanałów.
 
 | ID | Conduit | Źródło → cel | Inicjator | Protokół i port | Przepływy | Uzasadnienie |
 |---|---|---|---|---|---|---|
@@ -138,8 +139,8 @@ Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierune
 | C02 | K1 | A01, A02 → A14 | A01, A02 | MQTT 8883/tcp, TLS | F01, N01 | telemetria do lokalnego brokera i subskrypcja komend; maszyny nie łączą się z chmurą |
 | C03 * | K1 | A11 → A14 | A11 | MQTT 8883/tcp, TLS | F08 | prąd wrzeciona z ESP32 (Etap 5); alarm działa lokalnie także bez tego kanału |
 | C04 | K2 | A03 → A14 | A03 | MQTT 8883/tcp, TLS | F03 | stan odpylania; PLC nie przyjmuje żadnych połączeń ze strefy operacji |
-| C05 * | K3 | A10 → A03 | A10 | Modbus TCP 502/tcp | F09 | jedyny klient Modbus; protokół nie ma uwierzytelnienia, więc PLC chroni tylko ten kanał |
-| C06 * | K4 | A10 → A14 | A10 | MQTT 8883/tcp, TLS | N01 | operator widzi telemetrię i wydaje START/STOP przy maszynie |
+| C05 | K3 | A10 → A03 | A10 | Modbus TCP 502/tcp | F09 | jedyny klient Modbus; protokół nie ma uwierzytelnienia, więc PLC chroni tylko ten kanał |
+| C06 | K4 | A10 → A14 | A10 | MQTT 8883/tcp, TLS | N01 | operator widzi telemetrię i wydaje START/STOP przy maszynie |
 | C07 | K5 | A14 → A18 | A14 | MQTT 8883/tcp, TLS | F01, F03, F08 | lokalny broker wypycha mostem tylko tematy telemetrii i stanu do brokera A18 w IDMZ; z IDMZ nie otwiera się żadne połączenie do OT (KO12) |
 | C08 * | K5 | A05 → A17 | A05 | HTTPS 443/tcp | F12 | stacja CAD/CAM pobiera plan zleceń z IDMZ |
 | C09 | K6 | A15 → A09 | A15 | MQTT 8883/tcp, TLS | F01, F03, F08 | do chmury trafiają tylko dane wybrane i zagregowane przez bramkę (T12), przez NAT na fw-it |
@@ -182,6 +183,7 @@ Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierune
 
 Ryzyka, które zostają:
 
+- Panel HMI A10 ma jedyne konto MQTT z prawem zapisu komend (C06). Hasło konta `hmi` użyte z innej strefy nic nie da, bo fw-ot wpuszcza do A14 tylko adresy z kanałów, ale skradzione hasło w strefie Z4, gdzie stoi A14, pozwoliłoby wydać komendę (ZG33, mTLS w T25). Modbus nadal nie ma uwierzytelnienia: PLC chroni tylko kanał C05 (ZG16, ZG26).
 - Wewnątrz strefy ruch nie jest filtrowany: przejęta obrabiarka widzi drugą (ZG25). Zespół zdecydował, że lab tego nie wdraża; w produkcji zaleca się izolację portów (KP06). Podmianę programu w locie zatrzymują podpis wydania i HTTPS (KO11).
 - Z IDMZ nie otwiera się żadne połączenie do OT (KO12): po przejęciu bramki albo brokera A18 atakujący nie ma kanału do stref OT, a A18 przyjmuje tylko dane wypychane przez A14. Mosquitto nie sprawdza ACL dla wiadomości przychodzących mostem, więc przejęty A18 mógłby wepchnąć komendę w sesję otwartą przez A14; most odsuwa wszystko, co przychodzi z A18, pod prefiks `kwarantanna/` (`topic # in 0 kwarantanna/ ""` w `lab/v1/gen-secrets.sh`), poza subskrypcje komend. Mechanizm wynika ze źródeł mosquitto 2.0.22 (most pomija ACL, a tematy przychodzące są mapowane pod `kwarantanna/`) i sprawdza go w CI `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz`.
 
@@ -189,4 +191,5 @@ Ryzyka, które zostają:
 
 - **T06:** SL-T dla stref Z1–Z7. Z8 jest strefą zewnętrzną, poza kontrolą zakładu.
 - **T09:** sieci Dockera dla stref Z1–Z6 i Z8 (Z7 jest poza symulacją) bez adresu hosta na moście (`inhibit_ipv4`, T28; sieć `internal` nie wystarcza, bo jej most ma adres hosta), kontenery fw-it i fw-ot z interfejsami z tabeli zapór, reguły z kanałów bez `*`. Testy odwrotne do `v0`: z biura nie ma połączenia z obrabiarką na 8080, z PLC na 502, z serwerem projektów na 80 ani z brokerem A14. Kanały MQTT mogą do czasu T10 działać na 1883 bez TLS.
+- **T35:** symulator panelu HMI A10 w Z3 (10.10.20.10) z regułami C05 i C06 na fw-ot i kontem `hmi` w ACL A14: testy pozytywne (komenda START/STOP i zapis cewki z panelu) obok negatywnych (ta sama komenda i Modbus z innych stref).
 - **T10–T12:** broker A14 tylko na 8883 z TLS. Konta i ACL zgodne z kanałami: bramka tylko czyta, a tematy komend obsługuje tylko lokalny broker. Bramka A15 jest jedynym klientem brokera w chmurze (od T31 A14 wypycha dane do A18, a bramka czyta A18).

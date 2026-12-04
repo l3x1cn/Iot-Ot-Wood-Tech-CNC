@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T11, T31: konta i hasła brokerów MQTT A14, A18 i A09 labu v1 (ACL) oraz konfiguracja mostu A14 → A18.
+# T11, T31, T35: konta i hasła brokerów MQTT A14, A18 i A09 labu v1 (ACL) oraz konfiguracja mostu A14 → A18.
 #
 # Każde urządzenie dostaje własne konto i losowe hasło; brokery wymuszają ACL (pliki lab/v1/mosquitto/acl
 # i idmz-acl), więc urządzenie publikuje i czyta tylko swoje tematy. Most A14 → A18 (konto most-a14)
@@ -21,8 +21,8 @@ set -euo pipefail
 KAT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # lab/v1
 SEC="$KAT/secrets"
 OBRAZ="eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9"   # mosquitto_passwd z obrazu brokera
-# Konta: urządzenia na A14, most A14 → A18 i bramka na A18, bramka + konsument chmury (klient z internetu) na A09.
-KONTA="cnc-1 cnc-2 plc-odpylanie most-a14 bramka chmura-monitor"
+# Konta: urządzenia i panel HMI (T35) na A14, most A14 → A18 i bramka na A18, bramka + konsument chmury (klient z internetu) na A09.
+KONTA="cnc-1 cnc-2 plc-odpylanie hmi most-a14 bramka chmura-monitor"
 PLIKI="accounts.env passwd idmz_passwd chmura_passwd most-a14.conf"
 
 # Kompletność: pliki zbiorcze oraz <konto>.env (wymaga ich compose; brak jednego = generowanie od nowa).
@@ -56,13 +56,14 @@ for konto in $KONTA; do
 done
 
 # 2. Pliki haseł mosquitto (hash PBKDF2) — mosquitto_passwd z obrazu brokera (brak na hoście).
-#    A14 zna konta urządzeń; A18 (IDMZ) most A14 (zapis) i bramkę (odczyt); A09 w chmurze bramkę (zapis)
+#    A14 zna konta urządzeń i panelu HMI; A18 (IDMZ) most A14 (zapis) i bramkę (odczyt); A09 w chmurze bramkę (zapis)
 #    i klienta chmury (odczyt).
 docker run --rm -i --env-file "$SEC/accounts.env" -v "$SEC:/sec" "$OBRAZ" sh -s <<'EOSH'
 set -e
 mosquitto_passwd -c -b /sec/passwd cnc-1 "$CNC_1_PASS"
 mosquitto_passwd -b /sec/passwd cnc-2 "$CNC_2_PASS"
 mosquitto_passwd -b /sec/passwd plc-odpylanie "$PLC_ODPYLANIE_PASS"
+mosquitto_passwd -b /sec/passwd hmi "$HMI_PASS"
 mosquitto_passwd -c -b /sec/idmz_passwd most-a14 "$MOST_A14_PASS"
 mosquitto_passwd -b /sec/idmz_passwd bramka "$BRAMKA_PASS"
 mosquitto_passwd -c -b /sec/chmura_passwd bramka "$BRAMKA_PASS"
