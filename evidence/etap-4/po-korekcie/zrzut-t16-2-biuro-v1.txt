@@ -1,0 +1,3 @@
+# Pozycja B (v1, biuro Z6): ten sam atak co w v0 nie przechwytuje kanału C01 — z biura nie ma drogi do OT.
+# Ramki z biura (10.10.40.66) w strefie komórki Z1: 6
+# SYN z biura do obrabiarki na :8443 bez odpowiedzi (same próby): 

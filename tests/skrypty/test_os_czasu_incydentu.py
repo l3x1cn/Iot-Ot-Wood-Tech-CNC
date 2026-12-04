@@ -137,6 +137,81 @@ def slady(katalog):
     return katalog
 
 
+def slady_po_korekcie(katalog):
+    """Incydent po KO11 (T34): przechwycenie TLS zrywa wysyłkę, a program wysłany wprost obrabiarka odrzuca."""
+    pliki = {
+        "t17-logi-cad-stacja.jsonl": [
+            rekord(
+                "2026-12-03T17:00:05+0000",
+                "cad-stacja",
+                "program_wyslany",
+                cnc="cnc-1",
+                nazwa="blat-stolu.nc",
+                sha256=LEGALNY,
+                odpowiedz=odpowiedz(LEGALNY),
+                podpis=True,
+            ),
+            rekord(
+                "2026-12-03T17:02:05+0000",
+                "cad-stacja",
+                "blad_wysylki",
+                cnc="cnc-1",
+                nazwa="blat-stolu.nc",
+                blad="timed out",
+            ),
+        ],
+        "t17-logi-cnc-1.jsonl": [
+            rekord(
+                "2026-12-03T17:00:05+0000",
+                "cnc-1",
+                "program_wczytany",
+                nadawca=CAD,
+                nazwa="blat-stolu.nc",
+                sha256=LEGALNY,
+                ruchy=13,
+                podpis="ok",
+            ),
+            rekord("2026-12-03T17:02:05+0000", "cnc-1", "blad_polaczenia", nadawca=ATAKUJACY, blad="TimeoutError()"),
+            rekord("2026-12-03T17:02:30+0000", "cnc-1", "blad_polaczenia", nadawca=CAD, blad="ConnectionResetError()"),
+            rekord(
+                "2026-12-03T17:02:01+0000",
+                "cnc-1",
+                "program_odrzucony",
+                nadawca=ATAKUJACY,
+                nazwa="blat-stolu.nc",
+                sha256=PODMIENIONY,
+                powod="brak_podpisu",
+            ),
+            rekord(
+                "2026-12-03T17:02:06+0000",
+                "cnc-1",
+                "program_odrzucony",
+                nadawca=ATAKUJACY,
+                nazwa="blat-stolu.nc",
+                sha256=PODMIENIONY,
+                powod="zly_podpis",
+            ),
+        ],
+        "t17-telemetria.tsv": [
+            f"2026-12-03T17:00:10+0000\twood-tech/hala1/cnc-1/telemetria\t{stan(LEGALNY, 8.5)}",
+            f"2026-12-03T17:02:10+0000\twood-tech/hala1/cnc-1/telemetria\t{stan(LEGALNY, 0.3, pracuje=False)}",
+        ],
+        "t17-pcap-tls.tsv": [
+            f"1796317205.0\t{MAC_FW}\t{CAD}\t10.10.11.11\t8443",
+            f"1796317321.0\t{MAC_ATAK}\t{ATAKUJACY}\t10.10.11.11\t8443",
+            "",
+        ],
+        "t17-konsola-atakujacego.txt": [
+            "2026-12-03T17:01:40+0000 [atak] start: podmien_gcode.py",
+            "2026-12-03T17:02:01+0000 [wstrzykniecie] POST https://10.10.11.11:8443/program (bez podpisu) -> HTTP 403",
+            "2026-12-03T17:03:10+0000 [atak] koniec",
+        ],
+    }
+    for nazwa, linie in pliki.items():
+        (katalog / nazwa).write_text("\n".join(linie) + "\n", encoding="utf-8")
+    return katalog
+
+
 def kody(zdarzenia, zrodlo=None, zdarzenie=None):
     return [
         z.wskaznik
@@ -202,8 +277,9 @@ def test_etykiety_telemetrii_tylko_praca_na_podmienionym_programie(tmp_path):
 def test_wskazniki_i_czas_od_startu_ataku(tmp_path):
     wynik = oc.zbuduj(slady(tmp_path), LEGALNY)
     wskazniki = {w["kod"]: w for w in wynik["wskazniki"]}
-    assert set(wskazniki) == {"W1", "W2", "W3", "W4"}
-    assert all(w["liczba"] > 0 for w in wskazniki.values())
+    assert set(wskazniki) == {"W1", "W2", "W3", "W4", "W5"}
+    assert all(wskazniki[kod]["liczba"] > 0 for kod in ("W1", "W2", "W3", "W4"))
+    assert wskazniki["W5"]["liczba"] == 0  # przed KO11 obrabiarka nie sprawdza podpisu
     assert wskazniki["W3"]["po_starcie_s"] == 25  # 17:01:40 start ataku, 17:02:05 pierwszy rozjazd SHA
     assert wynik["okno"][0] < wynik["okno"][1]
 
@@ -234,3 +310,26 @@ def test_brak_plikow_daje_pusta_os_czasu(tmp_path):
     wynik = oc.zbuduj(tmp_path)
     assert wynik["zdarzenia"] == [] and wynik["telemetria"] == []
     assert all(w["liczba"] == 0 for w in wynik["wskazniki"])
+
+
+def test_po_korekcie_odrzucony_program_to_w5_i_obcy_nadawca(tmp_path):
+    wynik = oc.zbuduj(slady_po_korekcie(tmp_path), LEGALNY)
+    assert kody(wynik["zdarzenia"], "cnc-1", "program_odrzucony") == ["W2,W5", "W2,W5"]
+    assert [z.dane["powod"] for z in wynik["zdarzenia"] if z.zdarzenie == "program_odrzucony"] == [
+        "brak_podpisu",
+        "zly_podpis",
+    ]
+    assert kody(wynik["zdarzenia"], "cnc-1", "blad_polaczenia") == ["W2", ""]
+    assert kody(wynik["zdarzenia"], "pcap Z1", "tls_client_hello") == ["", "W2"]
+    assert kody(wynik["zdarzenia"], "stacja CAD", "blad_wysylki") == [""]
+
+
+def test_po_korekcie_brak_skutku_ataku(tmp_path):
+    katalog = slady_po_korekcie(tmp_path)
+    wynik = oc.zbuduj(katalog, LEGALNY)
+    liczby = {w["kod"]: w["liczba"] for w in wynik["wskazniki"]}
+    assert liczby["W3"] == liczby["W4"] == 0
+    assert liczby["W5"] == 2
+    assert {w["etykieta"] for w in wynik["telemetria"]} == {"normalny"}
+    oc.zapisz(katalog, wynik, MAC_ATAK)
+    assert "(`program_odrzucony`, KO11): 2" in (katalog / "t17-os-czasu.md").read_text(encoding="utf-8")
