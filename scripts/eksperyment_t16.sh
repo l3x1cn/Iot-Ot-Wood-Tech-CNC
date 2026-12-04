@@ -117,7 +117,7 @@ docker compose -f "$COMPOSE" --profile atak down
 # ---------------------------------------------------------------------------------------------------
 COMPOSE=lab/v1/compose.yaml
 CZAS=170
-make v1-certs v1-passwd v1-podpisy
+make v1-certs v1-podpisy
 docker compose -f "$COMPOSE" --profile atak up -d --wait --wait-timeout 120
 echo "[B/C] v1: czekam na pierwszy legalny program przez zaporę OT"
 czekaj_na_legalny

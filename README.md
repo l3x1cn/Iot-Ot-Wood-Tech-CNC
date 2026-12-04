@@ -26,7 +26,7 @@ Całe środowisko jest symulowane w Dockerze na jednej maszynie wirtualnej z Deb
 | Korekta architektury | izolacja labu od hosta, PKI zgodne z RFC 5280, podpis G-code i HTTPS (KO11), C07 jako push (KO12), testy spójności, CI/CD z publikacją obrazów (T28–T33), dowody Etapu 4 po korekcie (T34) | zrobione | — |
 | Etap 5 | Edge AI: dane prądu wrzeciona, model TinyML, kwantyzacja, alarm lokalny na ESP32 | zrobione | [etap-5.md](docs/sprawozdania/etap-5.md) |
 | Obrona | sprawozdanie końcowe, ograniczenia rozwiązania, demo | do zrobienia | — |
-| Rozszerzenia | panel operatora HMI A10 w strefie Z3 (T35); mTLS, drugi scenariusz ataku i dashboard (T25–T27) | w toku | — |
+| Rozszerzenia | panel operatora HMI A10 w strefie Z3 (T35), mTLS klientów MQTT (T25); drugi scenariusz ataku i dashboard (T26, T27) | w toku | — |
 
 ## Przygotowanie środowiska
 

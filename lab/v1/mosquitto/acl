@@ -15,7 +15,7 @@ topic read wood-tech/hala1/cnc-2/komenda
 user plc-odpylanie
 topic write wood-tech/hala1/odpylanie/stan
 
-# Most do A18 (T31) działa wewnątrz brokera: tematy telemetrii i stanu wypycha konfiguracja lab/v1/secrets/most-a14.conf,
+# Most do A18 (T31) działa wewnątrz brokera: tematy telemetrii i stanu wypycha konfiguracja lab/v1/mosquitto/most-a14.conf,
 # a prawa konta most-a14 są po stronie A18 (idmz-acl).
 
 # Panel operatora HMI A10 w strefie nadzoru Z3 (T35, kanał C06, przepływ N01): podgląd telemetrii i stanu
