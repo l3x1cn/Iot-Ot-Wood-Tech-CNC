@@ -1,0 +1,9 @@
+# Konsola atakującego (atakujacy-z1 10.10.11.66, MAC 66:e1:74:f0:9f:bc). Czas UTC na początku linii.
+2026-12-03T17:04:20+0000 [atak] start: podmien_gcode.py --ofiara-a 10.10.11.254 --ofiara-b 10.10.11.11 F3000 -> F9000
+2026-12-03T17:04:21+0000 [podmiana] AiTM na eth0: 10.10.11.254 <-> 10.10.11.11, podmiana F3000 -> F9000 na :8443 (proxy :8081)
+2026-12-03T17:04:36+0000 [podmiana] przechwycono połączenie od 10.10.30.41:39792 do 10.10.11.11:8443
+2026-12-03T17:04:41+0000 [wstrzykniecie] POST https://10.10.11.11:8443/program (F9000, bez podpisu) -> HTTP 403
+2026-12-03T17:04:46+0000 [wstrzykniecie] POST https://10.10.11.11:8443/program (F9000, z fałszywym podpisem) -> HTTP 403
+2026-12-03T17:05:41+0000 [podmiana] przechwycono połączenie od 10.10.30.41:42122 do 10.10.11.11:8443
+2026-12-03T17:05:56+0000 [podmiana] koniec: podmieniono 0 żądań
+2026-12-03T17:05:56+0000 [atak] koniec

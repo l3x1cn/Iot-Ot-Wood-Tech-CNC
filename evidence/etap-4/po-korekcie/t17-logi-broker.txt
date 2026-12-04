@@ -1,0 +1,34 @@
+chown: /mosquitto/config/mosquitto.conf: Read-only file system
+chown: /mosquitto/config/acl: Read-only file system
+chown: /mosquitto/config/conf.d/most-a14.conf: Read-only file system
+chown: /mosquitto/secrets/passwd: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.key: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.crt: Read-only file system
+chown: /mosquitto/certs/ca.crt: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/config/mosquitto.conf: Read-only file system
+chown: /mosquitto/config/acl: Read-only file system
+chown: /mosquitto/config/conf.d/most-a14.conf: Read-only file system
+chown: /mosquitto/secrets/passwd: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.key: Read-only file system
+chown: /mosquitto/certs/broker-lokalny.crt: Read-only file system
+chown: /mosquitto/certs/ca.crt: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+chown: /mosquitto/certs: Read-only file system
+1796317294: Loading config file /mosquitto/config/conf.d/most-a14.conf
+2026-12-03T17:01:34: Warning: File /mosquitto/secrets/passwd has world readable permissions. Future versions will refuse to load this file.
+To fix this, use `chmod 0700 /mosquitto/secrets/passwd`.
+2026-12-03T17:01:34: Warning: File /mosquitto/secrets/passwd owner is not mosquitto. Future versions will refuse to load this file.To fix this, use `chown mosquitto /mosquitto/secrets/passwd`.
+2026-12-03T17:01:34: Warning: File /mosquitto/secrets/passwd group is not mosquitto. Future versions will refuse to load this file.
+2026-12-03T17:01:34: Warning: File /mosquitto/config/acl has world readable permissions. Future versions will refuse to load this file.
+To fix this, use `chmod 0700 /mosquitto/config/acl`.
+2026-12-03T17:01:34: Warning: File /mosquitto/config/acl owner is not mosquitto. Future versions will refuse to load this file.To fix this, use `chown mosquitto /mosquitto/config/acl`.
+2026-12-03T17:01:34: Warning: File /mosquitto/config/acl group is not mosquitto. Future versions will refuse to load this file.
+2026-12-03T17:01:34: Connecting bridge idmz (10.10.35.14:8883)
+2026-12-03T17:01:36: New connection from 10.10.11.12:53713 on port 8883.
+2026-12-03T17:01:36: New client connected from 10.10.11.12:53713 as cnc-2 (p2, c1, k30, u'cnc-2').
+2026-12-03T17:01:36: New connection from 10.10.11.11:46901 on port 8883.
+2026-12-03T17:01:36: New client connected from 10.10.11.11:46901 as cnc-1 (p2, c1, k30, u'cnc-1').
+2026-12-03T17:01:36: New connection from 10.10.12.21:40039 on port 8883.
+2026-12-03T17:01:36: New client connected from 10.10.12.21:40039 as plc-odpylanie (p2, c1, k30, u'plc-odpylanie').

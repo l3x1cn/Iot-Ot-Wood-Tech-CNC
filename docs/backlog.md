@@ -60,7 +60,7 @@ Poprawki błędnych założeń z przeglądu: izolacja labu, PKI, KP01, C07, test
 | [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63) C07 jako push: broker A18 w IDMZ, bramka bez roota | Żadne połączenie nie jest otwierane ze strefy IDMZ do OT: A14 wypycha dane do brokera A18 w IDMZ, skąd czyta je bramka; bramka działa bez roota. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | zamknięte |
 | [T32](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/64) Architektura testów: spójność lab ↔ dokumentacja, testy bez fałszywych zaliczeń | Testy wiążą konfigurację labu z dokumentacją i nie przechodzą fałszywie. | — | zamknięte |
 | [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) CI/CD: bramki jakości, ruleset, obrazy w GHCR | Te same bramki jakości lokalnie i w CI, chroniony `main`, publikowane i podpisane obrazy. | [T28](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/60) | zamknięte |
-| [T34](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/66) Dowody Etapu 4 po korekcie (KO11, KO12) | Świeże dowody T16 i T17 po korekcie architektury w `evidence/etap-4/po-korekcie/`: pozycja C eksperymentu nieudana, w logach obrabiarki `program_odrzucony`. | [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62), [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
+| [T34](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/66) Dowody Etapu 4 po korekcie (KO11, KO12) | Świeże dowody T16 i T17 po korekcie architektury w `evidence/etap-4/po-korekcie/`: pozycja C eksperymentu nieudana, w logach obrabiarki `program_odrzucony`. | [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62), [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | zamknięte |
 
 ## Etap 5 · Edge AI
 
@@ -79,7 +79,7 @@ Sprawozdanie końcowe, ograniczenia rozwiązania, demo.
 
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
-| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | do zrobienia |
+| [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | zamknięte |
 | [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Powtarzalny pokaz na obronie na wcześniej przetestowanych obrazach. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
 
 ## Rozszerzenia

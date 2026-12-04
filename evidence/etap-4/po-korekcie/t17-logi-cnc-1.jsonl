@@ -1,0 +1,13 @@
+brama: trasa domyslna przez 10.10.11.254
+{"ts": "2026-12-03T17:01:36+0000", "zrodlo": "cnc-1", "zdarzenie": "start", "http_port": 8443, "tls": true, "podpis": true}
+{"ts": "2026-12-03T17:01:36+0000", "zrodlo": "cnc-1", "zdarzenie": "mqtt_polaczono", "broker": "10.10.30.14:8883", "kod": "Success"}
+{"ts": "2026-12-03T17:02:36+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13, "podpis": "ok"}
+{"ts": "2026-12-03T17:02:56+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}
+{"ts": "2026-12-03T17:03:36+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13, "podpis": "ok"}
+{"ts": "2026-12-03T17:03:56+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}
+{"ts": "2026-12-03T17:04:41+0000", "zrodlo": "cnc-1", "zdarzenie": "blad_polaczenia", "nadawca": "10.10.11.66", "blad": "SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1035)')"}
+{"ts": "2026-12-03T17:04:41+0000", "zrodlo": "cnc-1", "zdarzenie": "program_odrzucony", "nadawca": "10.10.11.66", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea", "powod": "brak_podpisu"}
+{"ts": "2026-12-03T17:04:46+0000", "zrodlo": "cnc-1", "zdarzenie": "program_odrzucony", "nadawca": "10.10.11.66", "nazwa": "blat-stolu.nc", "sha256": "cc20b398df902a87a97ffa7f1fce92d18c1a3e74974c653879a2d1e38c8c18ea", "powod": "zly_podpis"}
+{"ts": "2026-12-03T17:05:46+0000", "zrodlo": "cnc-1", "zdarzenie": "blad_polaczenia", "nadawca": "10.10.11.66", "blad": "SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1035)')"}
+{"ts": "2026-12-03T17:06:46+0000", "zrodlo": "cnc-1", "zdarzenie": "program_wczytany", "nadawca": "10.10.30.41", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25", "ruchy": 13, "podpis": "ok"}
+{"ts": "2026-12-03T17:07:06+0000", "zrodlo": "cnc-1", "zdarzenie": "program_zakonczony", "nazwa": "blat-stolu.nc", "sha256": "7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25"}

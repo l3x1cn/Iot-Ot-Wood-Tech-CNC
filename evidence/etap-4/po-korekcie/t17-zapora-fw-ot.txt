@@ -1,0 +1,39 @@
+## 2026-12-03T17:02:40+0000 przed atakiem
+table inet filter {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ip saddr 10.10.30.41 ip daddr { 10.10.11.11, 10.10.11.12 } tcp dport 8443 ct state new accept
+		ip saddr { 10.10.11.11, 10.10.11.12 } ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.12.21 ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.30.14 ip daddr 10.10.35.14 tcp dport 8883 ct state new accept
+		log prefix "fw-ot drop " flags all counter packets 0 bytes 0 drop
+	}
+}
+
+## 2026-12-03T17:04:41+0000 w trakcie ataku
+table inet filter {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ip saddr 10.10.30.41 ip daddr { 10.10.11.11, 10.10.11.12 } tcp dport 8443 ct state new accept
+		ip saddr { 10.10.11.11, 10.10.11.12 } ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.12.21 ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.30.14 ip daddr 10.10.35.14 tcp dport 8883 ct state new accept
+		log prefix "fw-ot drop " flags all counter packets 0 bytes 0 drop
+	}
+}
+
+## 2026-12-03T17:06:01+0000 po ataku
+table inet filter {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ip saddr 10.10.30.41 ip daddr { 10.10.11.11, 10.10.11.12 } tcp dport 8443 ct state new accept
+		ip saddr { 10.10.11.11, 10.10.11.12 } ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.12.21 ip daddr 10.10.30.14 tcp dport 8883 ct state new accept
+		ip saddr 10.10.30.14 ip daddr 10.10.35.14 tcp dport 8883 ct state new accept
+		log prefix "fw-ot drop " flags all counter packets 0 bytes 0 drop
+	}
+}
+

@@ -9,7 +9,9 @@ częściowa realizacja kontroli **KP03** z [modelu zagrożeń](../bezpieczenstwo
 > G-code po HTTP 8080, bramka czyta lokalny broker A14). Po korekcie architektury (KO11: podpis G-code i HTTPS,
 > KO12: C07 jako push do A18) podmiana z wnętrza Z1 jest nieudana, więc `make t17` odtwarza incydent sprzed KO11
 > tylko w tamtym commicie: `git switch --detach 2539592 && make t17`. Dowody w `evidence/etap-4/` zostają jako
-> migawka tamtego stanu; ich odświeżenie po korekcie to T34.
+> migawka tamtego stanu. Dowody po korekcie (T34, `make t17` zapisuje je teraz tam) są w
+> [evidence/etap-4/po-korekcie/](../../evidence/etap-4/po-korekcie/README.md): obrabiarka odrzuca program
+> atakującego (`program_odrzucony`, wskaźnik W5), a W3 i W4 nie występują.
 
 ## Który incydent
 
