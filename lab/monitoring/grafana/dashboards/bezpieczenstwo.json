@@ -1,0 +1,303 @@
+{
+  "uid": "wt-bezpieczenstwo",
+  "title": "Bezpieczeństwo zakładu",
+  "tags": [
+    "wood-tech",
+    "T27"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Odrzucone programy G-code (1 h)",
+      "type": "stat",
+      "description": "Obrabiarka odrzuciła program bez poprawnego podpisu wydania (KO11): zdarzenie program_odrzucony z logów cnc-1 i cnc-2.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"program_odrzucony\" | json | zdarzenie=\"program_odrzucony\" [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Odrzucenia zapór fw-ot i fw-it (pakiety, 1 h)",
+      "type": "stat",
+      "description": "Przyrost licznika reguły drop w łańcuchu forward zapór (T17), wypisywany przez zaporę co 15 s.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (usluga) (sum_over_time({projekt=\"wt-v1\", usluga=~\"fw-.*\"} |= \"odrzucone_pakiety\" | json | zdarzenie=\"odrzucone_pakiety\" | unwrap przyrost [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Alarmy detektora anomalii ESP32 (1 h)",
+      "type": "stat",
+      "description": "Wiersze ALARM z UART firmware ESP32 (T21): make t21 albo powtórka dowodu make t27-esp32.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({usluga=\"esp32-t21\"} |~ \"^ALARM \" [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Odrzucenia zapór w czasie",
+      "type": "timeseries",
+      "description": "Odrzucone pakiety na zaporach w kolejnych przedziałach.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (usluga) (sum_over_time({projekt=\"wt-v1\", usluga=~\"fw-.*\"} |= \"odrzucone_pakiety\" | json | zdarzenie=\"odrzucone_pakiety\" | unwrap przyrost [$__interval]))",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "program_odrzucony: nadawca, program, powód",
+      "type": "logs",
+      "description": "Każde odrzucenie programu z nadawcą (adres), nazwą i powodem (brak_podpisu albo zly_podpis).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"program_odrzucony\" | json | zdarzenie=\"program_odrzucony\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    },
+    {
+      "id": 6,
+      "title": "Alarmy ESP32 (UART)",
+      "type": "logs",
+      "description": "Alarm lokalny detektora: plik próbki, czas od początku próbki, stan GPIO2.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{usluga=\"esp32-t21\"} |~ \"^ALARM \"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ],
+  "description": "T27: program_odrzucony, odrzucenia zapór i alarmy detektora z ostatniej godziny; dane z logów kontenerów (Alloy), bez połączeń do OT."
+}

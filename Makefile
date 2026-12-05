@@ -32,7 +32,8 @@ CZAS ?= 60
 .PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka test-hmi \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21
+        v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 \
+        t27-up t27-down t27-esp32 test-dashboard
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -61,6 +62,10 @@ help:
 	@echo "make t19           T19: zbiory pradu wrzeciona do Edge Impulse w edge-ai/dane/ (bez labu, kilka sekund)"
 	@echo "make t20           T20: model anomalii pradu, int8, metryki i naglowek C w edge-ai/model/ (bez labu, kilka sekund)"
 	@echo "make t21           T21: firmware ESP32 z modelem T20 w QEMU bez sieci, log UART i opoznienia w evidence/etap-5/ (obraz ESP-IDF ok. 4 GB, potem ok. 1 min)"
+	@echo "make t27-up        T27: dashboard bezpieczenstwa (Grafana, Loki, Alloy) na http://127.0.0.1:3000, logi labu z hosta"
+	@echo "make t27-esp32     T27: powtorka logu UART ESP32 z T21 (UART=$(UART)) do dashboardu"
+	@echo "make t27-down      T27: zatrzymuje dashboard"
+	@echo "make test-dashboard T27: testy dashboardu na dzialajacym labie v1 (najpierw make v1-up-atak t27-up)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
 	@echo "make v0-status     kontenery i zuzycie pamieci"
@@ -225,6 +230,36 @@ test-acl:
 test-bramka:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m bramka -v --junitxml=reports/junit-bramka.xml
+
+# T27: dashboard bezpieczeństwa (lab/monitoring). Osobny projekt compose poza strefami labu: Alloy czyta pliki
+# logów kontenerów z hosta i wypycha je do Loki, Grafana pokazuje widok z ostatniej godziny na 127.0.0.1:3000.
+MONITORING := docker compose -f lab/monitoring/compose.yaml
+UART ?= evidence/etap-5/t21-uart.log
+t27-up:
+	$(MONITORING) up -d --wait --wait-timeout 120
+	@for i in $$(seq 60); do curl -fs http://127.0.0.1:3100/ready >/dev/null && break; sleep 2; done; \
+	  curl -fs http://127.0.0.1:3100/ready >/dev/null || { echo "Loki nie jest gotowe"; exit 1; }
+	@echo "dashboard: http://127.0.0.1:3000 (Bezpieczenstwo zakladu)"
+
+t27-down:
+	$(MONITORING) down
+
+# ESP32 z T21 nie ma sieci (alarm jest lokalny), więc jego log UART trafia do dashboardu z hosta: krótki kontener
+# bez sieci wypisuje log z make t21 na stdout z etykietą usługi esp32-t21, a Alloy go odczytuje.
+t27-esp32:
+	@test -f "$(UART)" || { echo "brak $(UART): najpierw make t21"; exit 1; }
+	docker rm -f wt-t27-esp32 >/dev/null 2>&1 || true
+	docker run --name wt-t27-esp32 --network none --read-only \
+	  --label com.docker.compose.project=wt-t21 --label com.docker.compose.service=esp32-t21 \
+	  --log-driver json-file --log-opt labels=com.docker.compose.service,com.docker.compose.project \
+	  -v "$(abspath $(UART)):/uart.log:ro" --entrypoint cat $(WT_REJESTR)/atakujacy:$(WT_TAG) /uart.log >/dev/null
+	@sleep 10
+	docker rm wt-t27-esp32 >/dev/null
+
+# T27: testy dashboardu (podzbiór make test-v1): tests/security, marker dashboard; najpierw make v1-up-atak t27-up.
+test-dashboard:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m dashboard -v --junitxml=reports/junit-dashboard.xml
 
 # T35: panel operatora HMI A10 w Z3 (podzbiór make test-v1): tests/security, marker hmi; najpierw make v1-up-atak.
 test-hmi:
