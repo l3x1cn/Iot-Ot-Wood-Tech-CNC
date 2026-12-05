@@ -38,6 +38,7 @@ markers = [
     "bramka: test bramki Node-RED do chmury na działającym labie v1 (tests/security, `make test-bramka`)",
     "hmi: panel operatora HMI A10 w Z3, legalne sterowanie i odmowa z innych stref, T35 (tests/security, `make test-hmi`)",
     "tampering: eksperyment T16; lab wybiera `-m \"tampering and v0\"` albo `and v1` (tests/security, `make test-tampering` / `make test-tampering-v1`)",
+    "odpylanie: eksperyment T26, fałszywe wyłączenie odpylania; `-m \"odpylanie and v0\"` albo `and v1` (tests/security, `make test-odpylanie` / `make test-odpylanie-v1`)",
     "v0: test na działającym labie v0; marker nadaje tests/security/conftest.py według użytej fixture",
     "v1: test na działającym labie v1; marker nadaje tests/security/conftest.py według użytej fixture",
     "izolacja: lab nie widzi hosta ani internetu (tests/security/test_izolacja.py)",
