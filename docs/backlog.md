@@ -80,7 +80,7 @@ Sprawozdanie końcowe, ograniczenia rozwiązania, demo.
 | Zadanie | Cel | Zależy od | Stan |
 |---|---|---|---|
 | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25) Sprawozdanie końcowe | Jedno sprawozdanie ze sprawozdań cząstkowych, opisujące stan końcowy projektu. | [T07](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/9), [T14](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/16), [T18](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/20), [T22](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/24) | zamknięte |
-| [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Powtarzalny pokaz na obronie na wcześniej przetestowanych obrazach. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | do zrobienia |
+| [T24](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/26) Scenariusz demo | Powtarzalny pokaz na obronie na wcześniej przetestowanych obrazach. | [T23](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/25), [T33](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/65) | zamknięte |
 
 ## Rozszerzenia
 
@@ -90,6 +90,6 @@ Zadania rozszerzone podwyższające ocenę.
 |---|---|---|---|
 | [T25](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/27) mTLS | Klienci MQTT uwierzytelniają się certyfikatami zamiast haseł. | [T29](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/61) | zamknięte |
 | [T26](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/28) Drugi scenariusz ataku: wyłączenie odpylania | Eksperyment: czy fałszywa komenda wyłączenia odpylania przechodzi w `v0` i `v1` (KP05). | [T16](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/18), [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) | zamknięte |
-| [T27](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/29) Dashboard bezpieczeństwa | Zdarzenia z brokerów, zapór, obrabiarek i detektora w jednym widoku. | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | do zrobienia |
+| [T27](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/29) Dashboard bezpieczeństwa | Zdarzenia z brokerów, zapór, obrabiarek i detektora w jednym widoku. | [T17](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/19), [T21](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/23) | zamknięte |
 | [T35](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/67) Symulator panelu HMI A10 w strefie Z3 | Legalna ścieżka sterowania (N01, C05) istnieje w `v1` i ma testy pozytywne obok negatywnych. | [T31](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/63) | zamknięte |
 | [T36](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/68) Mikrosegmentacja strefy Z1 (KP06) | Przejęta obrabiarka nie dociera do usług drugiej obrabiarki w strefie Z1 (kontrola KP06). Zamknięte bez wdrożenia w labie: ryzyko rezydualne i rekomendacja produkcyjna w docs/bezpieczenstwo.md (PR #70). | [T30](https://github.com/l3x1cn/Iot-Ot-Wood-Tech-CNC/issues/62) | zamknięte |

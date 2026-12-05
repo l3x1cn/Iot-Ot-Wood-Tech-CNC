@@ -1,0 +1,69 @@
+# Demo na obronę (T24): próba generalna na czystej maszynie bez budowania obrazów. Runner GitHub to świeża maszyna
+# bez cache warstw: obrazy labu przychodzą z GHCR (tag z wejścia, np. v1.0.0 albo main), ich podpisy sprawdza
+# cosign z tożsamością ci.yml (main albo tag v*), a potem lab v0 i v1 startują z BUDUJ=nie i przechodzą testy e2e
+# tymi samymi poleceniami co w docs/demo.md. Uruchomienie: gh workflow run demo.yml -f tag=v1.0.0
+# (workflow_dispatch działa dopiero po merge na main).
+name: Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag obrazów w GHCR (np. v1.0.0 albo main)"
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+env:
+  # = min_version z mise.toml: zmieniaj razem.
+  CI_MISE_VERSION: "2026.11.9"
+  WT_REJESTR: ghcr.io/l3x1cn/iot-ot-wood-tech-cnc
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      BUDUJ: nie
+      WT_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag obrazów
+        run: printf '%s\n' "$WT_TAG" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: ${{ env.CI_MISE_VERSION }}
+          cache: false
+          install_args: python uv cosign
+      - name: Logowanie do GHCR (odczyt pakietów)
+        env:
+          GHCR_UZYTKOWNIK: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_UZYTKOWNIK" --password-stdin
+      - run: make demo-weryfikuj
+      - run: make pull
+      - run: make v0-up-atak
+      - run: make test-v0
+      - if: ${{ always() }}
+        run: make v0-down
+      - run: make v1-up-atak
+      - run: make t27-up
+      - run: make test-v1
+      - if: ${{ !cancelled() }}
+        run: mkdir -p reports && docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' > reports/obrazy.txt
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-${{ inputs.tag }}
+          path: reports/
+          overwrite: true
+      - if: ${{ always() }}
+        run: make t27-down v1-down

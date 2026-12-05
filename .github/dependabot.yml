@@ -1,5 +1,5 @@
 # Dependabot (T01, wzorem secure-k8s-aiops): co tydzień akcje GitHub, zależności Pythona (uv.lock),
-# obrazy bazowe w lab/obrazy (T02) i obrazy z plików compose labu (mosquitto, nginx). Cooldown 7 dni:
+# obrazy bazowe w lab/obrazy (T02) i obrazy z plików compose labu (mosquitto, nginx) i dashboardu T27 (Loki, Alloy, Grafana). Cooldown 7 dni:
 # nowe wydanie trafia do PR po tygodniu.
 # Narzędzi z mise.toml Dependabot nie obsługuje: podbijamy je ręcznie PR-em.
 version: 2
@@ -33,6 +33,7 @@ updates:
     directories:
       - "/lab/v0"
       - "/lab/v1"
+      - "/lab/monitoring"
     schedule:
       interval: weekly
     cooldown:

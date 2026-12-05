@@ -1,0 +1,52 @@
+// Alloy dashboardu T27: czyta pliki logów kontenerów Dockera z hosta (tylko do odczytu) i wypycha je do Loki.
+// Zostają tylko kontenery z etykietą usługi compose (lab v1 przez `logging: *logi`, powtórka ESP32 z make t27-esp32);
+// etykiety w Loki: `usluga` (np. cnc-1, fw-ot, esp32-t21) i `projekt` (np. wt-v1).
+
+local.file_match "docker" {
+  path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log"}]
+  sync_period  = "5s"
+}
+
+loki.source.file "docker" {
+  targets    = local.file_match.docker.targets
+  forward_to = [loki.process.lab.receiver]
+}
+
+loki.process "lab" {
+  stage.json {
+    expressions = {
+      log     = "log",
+      czas    = "time",
+      usluga  = "attrs.\"com.docker.compose.service\"",
+      projekt = "attrs.\"com.docker.compose.project\"",
+    }
+  }
+
+  // Bez etykiety usługi to nie jest kontener labu (np. sam dashboard): nie wysyłamy.
+  stage.drop {
+    source              = "usluga"
+    expression          = "^$"
+    drop_counter_reason = "spoza_labu"
+  }
+
+  stage.labels {
+    values = { usluga = "", projekt = "" }
+  }
+
+  stage.timestamp {
+    source = "czas"
+    format = "RFC3339Nano"
+  }
+
+  stage.output {
+    source = "log"
+  }
+
+  forward_to = [loki.write.lokalny.receiver]
+}
+
+loki.write "lokalny" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
