@@ -1,0 +1,82 @@
+# Dashboard bezpieczeństwa (T27): Loki, Alloy i Grafana w osobnym projekcie compose, poza strefami labu.
+#
+# Zdarzenia nie płyną siecią ze stref OT: Alloy czyta pliki logów kontenerów z dysku hosta
+# (/var/lib/docker/containers, tylko do odczytu, bez docker.sock) i wypycha je do Loki w sieci `monitoring`.
+# Sieć `monitoring` nie jest siecią żadnej strefy i nie ma interfejsu na zaporach, a kontenery labu nie mają
+# trasy do niej, więc ani dashboard nie łączy się z OT, ani OT z dashboardem (KO12, test_dashboard.py).
+# Logi kontenerów labu v1 mają etykiety compose dzięki `logging: *logi` w lab/v1/compose.yaml.
+#
+# Widok: http://127.0.0.1:3000 (tylko z hosta; przez SSH: ssh -L 3000:127.0.0.1:3000 <debian>), dashboard
+# „Bezpieczeństwo zakładu”. Grafana bez logowania (anonimowy podgląd), Loki na 127.0.0.1:3100 dla testów.
+# Dane trzymamy w pamięci (tmpfs): po make t27-down dashboard startuje od zera i znowu czyta logi kontenerów.
+#
+# Uruchomienie: make t27-up (po make v1-up albo v1-up-atak), make t27-down.
+name: wt-monitoring
+
+networks:
+  monitoring:
+    ipam: { config: [{ subnet: 192.168.250.0/24 }] }
+
+services:
+  loki:
+    image: grafana/loki:3.6.3@sha256:cd6e176883a90c21755f0315688668991634143423f75bdedfef41441b0fdc3c
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs: ["/loki:uid=10001,gid=10001,size=256m"]
+    volumes: [./loki.yaml:/etc/loki/loki.yaml:ro]
+    ports: ["127.0.0.1:3100:3100"]
+    networks: { monitoring: { ipv4_address: 192.168.250.10 } }
+    # Obraz Loki nie ma powłoki ani wget, więc bez healthchecka: gotowość sprawdza make t27-up (GET /ready z hosta),
+    # a Alloy ponawia wysyłkę, dopóki Loki nie przyjmie logów.
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # Alloy czyta pliki logów Dockera jako root (pliki *-json.log mają prawa 0640 root), tylko do odczytu.
+  alloy:
+    image: grafana/alloy:v1.12.2@sha256:f94b1c82957accb77cd11385fd5e3600758ef1b1ab79557c97319ad28590735a
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    tmpfs: ["/var/lib/alloy/data", "/tmp"]
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    networks: { monitoring: { ipv4_address: 192.168.250.11 } }
+    depends_on: [loki]
+    mem_limit: 192m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.1@sha256:2175aaa91c96733d86d31cf270d5310b278654b03f5718c59de12a865380a31f
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs: ["/var/lib/grafana:uid=472,gid=0", "/tmp"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/bezpieczenstwo.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    networks: { monitoring: { ipv4_address: 192.168.250.12 } }
+    depends_on: [loki]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      timeout: 2s
+      start_period: 15s
+      retries: 40
+    mem_limit: 256m
+    restart: unless-stopped
