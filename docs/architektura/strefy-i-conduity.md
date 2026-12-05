@@ -183,7 +183,7 @@ Kanał to dozwolony przepływ między strefami. „Inicjator” wyznacza kierune
 
 Ryzyka, które zostają:
 
-- Panel HMI A10 ma jedyne konto MQTT z prawem zapisu komend (C06). Hasło konta `hmi` użyte z innej strefy nic nie da, bo fw-ot wpuszcza do A14 tylko adresy z kanałów, ale skradzione hasło w strefie Z4, gdzie stoi A14, pozwoliłoby wydać komendę (ZG33, mTLS w T25). Modbus nadal nie ma uwierzytelnienia: PLC chroni tylko kanał C05 (ZG16, ZG26).
+- Panel HMI A10 ma jedyne konto MQTT z prawem zapisu komend (C06). Od T25 konto `hmi` to certyfikat klienta z CA labu (KO13), więc samo hasło nic nie daje, a z innej strefy fw-ot i tak wpuszcza do A14 tylko adresy z kanałów; komendę wyda tylko ten, kto ma klucz panelu (ZG33). Modbus nadal nie ma uwierzytelnienia: PLC chroni tylko kanał C05 (ZG16, ZG26).
 - Wewnątrz strefy ruch nie jest filtrowany: przejęta obrabiarka widzi drugą (ZG25). Zespół zdecydował, że lab tego nie wdraża; w produkcji zaleca się izolację portów (KP06). Podmianę programu w locie zatrzymują podpis wydania i HTTPS (KO11).
 - Z IDMZ nie otwiera się żadne połączenie do OT (KO12): po przejęciu bramki albo brokera A18 atakujący nie ma kanału do stref OT, a A18 przyjmuje tylko dane wypychane przez A14. Mosquitto nie sprawdza ACL dla wiadomości przychodzących mostem, więc przejęty A18 mógłby wepchnąć komendę w sesję otwartą przez A14; most odsuwa wszystko, co przychodzi z A18, pod prefiks `kwarantanna/` (`topic # in 0 kwarantanna/ ""` w `lab/v1/gen-secrets.sh`), poza subskrypcje komend. Mechanizm wynika ze źródeł mosquitto 2.0.22 (most pomija ACL, a tematy przychodzące są mapowane pod `kwarantanna/`) i sprawdza go w CI `test_v1_acl.py::test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz`.
 

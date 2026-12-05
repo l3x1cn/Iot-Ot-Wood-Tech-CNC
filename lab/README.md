@@ -138,9 +138,11 @@ lokalny broker A14 (MQTT 8883, TLS), panel HMI → PLC (Modbus 502, C05) i → A
 6. T35: sterować wolno tylko z panelu operatora HMI A10 w strefie nadzoru Z3. Panel jest jedynym klientem
    Modbus PLC odpylania (C05) i jedynym kontem MQTT z prawem zapisu komend START/STOP (C06).
 
-MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery mają certyfikaty z własnego CA
-(`lab/v1/certs/`, `make v1-certs`), a konta i hasła generuje `make v1-passwd` (`lab/v1/secrets/`) — klucze i
-hasła nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (pliki `lab/v1/mosquitto/acl`
+MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11). Od T25 TLS jest wzajemny (mTLS, KO13):
+brokery A14, A18 i A09 wpuszczają tylko klienta z certyfikatem z własnego CA labu, a CN certyfikatu jest nazwą
+konta w ACL; haseł nie ma. `make v1-certs` (`lab/v1/certs/`) wystawia certyfikaty brokerów, serwera, obrabiarek
+i klientów MQTT (`lab/v1/certs/klienci/<konto>/`: cnc-1, cnc-2, plc-odpylanie, hmi, most-a14, bramka,
+chmura-monitor); klucze nie trafiają do repo. Każde urządzenie publikuje i czyta tylko swoje tematy (pliki `lab/v1/mosquitto/acl`
 i `idmz-acl`), most A14 tylko wypycha telemetrię i stan, a bramka A15 tylko czyta A18. Most pomija ACL dla
 wiadomości przychodzących, więc wszystko, co przychodzi z A18 do A14, trafia pod prefiks `kwarantanna/`
 (`topic # in 0 kwarantanna/ ""` w `most-a14.conf`) i nie dociera do tematów komend. Mechanizm wynika ze źródeł

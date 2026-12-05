@@ -14,6 +14,7 @@ Aktywa mapuje na usługi kolumna „W labie”; kanały z `*` w tabeli nie musz�
 
 import ipaddress
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -247,17 +248,33 @@ def test_kanal_bez_gwiazdki_ma_regule(kanal: str) -> None:
     assert w_labie == oczekiwane
 
 
-@pytest.mark.parametrize("wersja", ("v0", "v1"), ids=str)
-def test_przypiecie_mosquitto_w_gen_secrets_zgodne_z_compose(wersja: str) -> None:
-    """`mosquitto_passwd` z gen-secrets.sh ma ten sam obraz co brokery w compose (Dependabot podbija tylko compose)."""
-    skrypt = (KORZEN / "lab/v1/gen-secrets.sh").read_text(encoding="utf-8")
-    dopasowanie = re.search(r'^OBRAZ="([^"]+)"', skrypt, re.MULTILINE)
-    assert dopasowanie, "lab/v1/gen-secrets.sh nie ma przypiętego obrazu OBRAZ"
-    compose = yaml.safe_load((KORZEN / "lab" / wersja / "compose.yaml").read_text(encoding="utf-8"))
-    obrazy = {
-        nazwa: usluga["image"]
-        for nazwa, usluga in compose["services"].items()
-        if usluga.get("image", "").startswith("eclipse-mosquitto:")
-    }
-    assert obrazy, f"lab/{wersja}/compose.yaml nie ma usług z obrazem eclipse-mosquitto"
-    assert set(obrazy.values()) == {dopasowanie.group(1)}, f"rozjazd przypięcia mosquitto: {obrazy}"
+BROKERY_MQTT = ("mosquitto.conf", "idmz.conf", "chmura.conf")
+
+
+@pytest.mark.parametrize("konfiguracja", BROKERY_MQTT, ids=str)
+def test_brokery_wymagaja_certyfikatu_klienta(konfiguracja: str) -> None:
+    """T25 (KO13): każdy broker v1 wymaga certyfikatu klienta, bierze CN jako konto i nie ma pliku haseł."""
+    linie = (KORZEN / "lab/v1/mosquitto" / konfiguracja).read_text(encoding="utf-8").splitlines()
+    ustawienia = {linia.split()[0]: linia.split()[1:] for linia in linie if linia.strip() and not linia.startswith("#")}
+    assert ustawienia.get("require_certificate") == ["true"]
+    assert ustawienia.get("use_identity_as_username") == ["true"]
+    assert ustawienia.get("allow_anonymous") == ["false"]
+    assert "password_file" not in ustawienia
+
+
+def test_klienci_mqtt_loguja_sie_certyfikatem_swojego_konta() -> None:
+    """T25: usługa v1 z MQTT_HOST ma certyfikat klienta z katalogu swojego konta i żadnych haseł (env_file)."""
+    compose = yaml.safe_load((KORZEN / "lab/v1/compose.yaml").read_text(encoding="utf-8"))
+    klienci = {}
+    for nazwa, usluga in compose["services"].items():
+        assert "env_file" not in usluga, f"{nazwa}: env_file z hasłem (od T25 tylko certyfikaty)"
+        srodowisko = usluga.get("environment") or {}
+        if "MQTT_CERT" not in srodowisko:
+            continue
+        konto = Path(srodowisko["MQTT_CERT"]).stem
+        assert srodowisko["MQTT_KEY"] == f"/certs/klient/{konto}.key"
+        assert f"./certs/klienci/{konto}:/certs/klient:ro" in usluga["volumes"], f"{nazwa}: brak certyfikatu {konto}"
+        klienci[nazwa] = konto
+    assert klienci == {"cnc-1": "cnc-1", "cnc-2": "cnc-2", "plc-odpylanie": "plc-odpylanie", "hmi": "hmi"}
+    acl = (KORZEN / "lab/v1/mosquitto/acl").read_text(encoding="utf-8")
+    assert {f"user {konto}" for konto in klienci.values()} <= set(acl.splitlines())

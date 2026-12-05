@@ -1,15 +1,15 @@
 """Lab v1: testy bramki Node-RED A15 do chmury (T12, T31).
 
-Bramka w IDMZ (Z5) czyta broker A18 w IDMZ, do którego A14 wypycha dane mostem (C07 jako push, T31), wybiera
-i upraszcza pola telemetrii i publikuje wynik do brokera w chmurze A09 (C09 przez fw-it). Do chmury trafiają
-tylko wybrane pola i pod nowym tematem wood-tech/chmura/...; surowe tematy OT (wood-tech/hala1/...) nie
-wychodzą do chmury, a bramka nie subskrybuje chmury (F07), więc nie ma drogi powrotnej z chmury do OT.
-Węzeł Node-RED działa jako zwykły użytkownik (UID 1000); root w obrazie służy tylko skryptowi startowemu.
+Bramka w IDMZ (Z5) czyta broker A18 w IDMZ, do którego A14 wypycha dane mostem (C07 jako push, T31), wybiera i
+upraszcza pola telemetrii i publikuje wynik do brokera w chmurze A09 (C09 przez fw-it). Do chmury trafiają tylko
+wybrane pola i pod nowym tematem wood-tech/chmura/...; surowe tematy OT (wood-tech/hala1/...) nie wychodzą do
+chmury, a bramka nie subskrybuje chmury (F07), więc nie ma drogi powrotnej z chmury do OT. Węzeł Node-RED działa
+jako zwykły użytkownik (UID 1000); root w obrazie służy tylko skryptowi startowemu.
 
-Sondy odpalamy w kontenerze brokera chmury A09 (strefa internet Z8): subskrybent symuluje klienta
-chmury (konto chmura-monitor, tylko odczyt wood-tech/chmura/#). Pełna ścieżka cnc-1→A14→A18→bramka→A09
-przechodzi przez obie zapory, więc test wymaga routingu między strefami — przechodzi w CI (job e2e-v1),
-nie w sandboksie DinD. Maszyny publikują telemetrię na żywo (symulator), więc sonda łapie bieżącą
+Sondy odpalamy w kontenerze brokera chmury A09 (strefa internet Z8): subskrybent symuluje klienta chmury (konto
+chmura-monitor, tylko odczyt wood-tech/chmura/#; od T25 certyfikat klienta wgrany do /tmp). Pełna ścieżka
+cnc-1→A14→A18→bramka→A09 przechodzi przez obie zapory, więc test wymaga routingu między strefami — przechodzi w CI
+(job e2e-v1), nie w sandboksie DinD. Maszyny publikują telemetrię na żywo (symulator), więc sonda łapie bieżącą
 wiadomość w oknie -W.
 
 Uruchomienie: make v1-up-atak, potem make test-v1.
@@ -17,11 +17,10 @@ Uruchomienie: make v1-up-atak, potem make test-v1.
 
 import json
 import subprocess
-from collections.abc import Callable
 
 import pytest
 
-from pomocnicze.lab import Lab
+from pomocnicze.lab import Lab, wgraj_certyfikat
 
 pytestmark = pytest.mark.bramka
 
@@ -34,8 +33,9 @@ POLA_JAWNE = {"cnc", "program", "pracuje", "prad_A", "temperatura_C"}
 POLA_UKRYTE = {"sha256", "linia", "wrzeciono", "obroty_rpm", "posuw_mm_min", "z_mm"}
 
 
-def _sub(lab: Lab, user: str, pw: str, temat: str, wait: str = "30") -> subprocess.CompletedProcess[str]:
-    """mosquitto_sub w kontenerze chmury A09 (klient z internetu): wynik z liniami 'temat payload' w stdout."""
+def _sub(lab: Lab, temat: str, wait: str = "30") -> subprocess.CompletedProcess[str]:
+    """mosquitto_sub kontem chmura-monitor w kontenerze chmury A09 (klient z internetu): 'temat payload' w stdout."""
+    cert, klucz = wgraj_certyfikat(lab, "chmura-mqtt", "chmura-monitor")
     return lab.exec(
         "chmura-mqtt",
         "mosquitto_sub",
@@ -45,10 +45,10 @@ def _sub(lab: Lab, user: str, pw: str, temat: str, wait: str = "30") -> subproce
         "8883",
         "--cafile",
         CA,
-        "-u",
-        user,
-        "-P",
-        pw,
+        "--cert",
+        cert,
+        "--key",
+        klucz,
         "-t",
         temat,
         "-C",
@@ -60,18 +60,16 @@ def _sub(lab: Lab, user: str, pw: str, temat: str, wait: str = "30") -> subproce
     )
 
 
-def test_dane_docieraja_do_chmury(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
+def test_dane_docieraja_do_chmury(v1: Lab) -> None:
     """C09: telemetria maszyn (żywy sim) dociera przez A18 i bramkę do chmury pod tematem wood-tech/chmura/..."""
-    user, pw = konto_mqtt("chmura-monitor")
-    wynik = _sub(v1, user, pw, "wood-tech/chmura/hala1/+/telemetria")
+    wynik = _sub(v1, "wood-tech/chmura/hala1/+/telemetria")
     assert wynik.returncode == 0, f"subskrypcja w chmurze nie odebrała wiadomości: {wynik.stderr.strip()}"
     assert "wood-tech/chmura/hala1/" in wynik.stdout, f"nic nie dotarło przez bramkę do chmury: {wynik.stdout!r}"
 
 
-def test_bramka_wybiera_pola(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
+def test_bramka_wybiera_pola(v1: Lab) -> None:
     """Bramka przepuszcza tylko wybrane pola; wewnętrzne pola OT (sha256, geometria) nie wychodzą do chmury."""
-    user, pw = konto_mqtt("chmura-monitor")
-    wynik = _sub(v1, user, pw, "wood-tech/chmura/hala1/+/telemetria")
+    wynik = _sub(v1, "wood-tech/chmura/hala1/+/telemetria")
     assert wynik.returncode == 0, f"subskrypcja w chmurze nie odebrała wiadomości: {wynik.stderr.strip()}"
     _, _, payload = wynik.stdout.strip().partition(" ")
     dane = json.loads(payload)
@@ -81,14 +79,13 @@ def test_bramka_wybiera_pola(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str
     assert dane.get("zrodlo") == "bramka-a15", f"brak znacznika źródła bramki: {dane}"
 
 
-def test_surowe_tematy_nie_wychodza_do_chmury(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
+def test_surowe_tematy_nie_wychodza_do_chmury(v1: Lab) -> None:
     """Surowe tematy OT (wood-tech/hala1/...) nie docierają do klienta chmury — tylko wynik bramki.
 
     Pusty wynik liczy się tylko wtedy, gdy subskrypcja przetrwała całe okno: mosquitto_sub kończy wtedy kodem
     27 z komunikatem `Timed out`, a kod 255 bez CONNACK (brak połączenia, odmowa konta) to błąd testu.
     """
-    user, pw = konto_mqtt("chmura-monitor")
-    wynik = _sub(v1, user, pw, "wood-tech/hala1/#", wait="8")
+    wynik = _sub(v1, "wood-tech/hala1/#", wait="8")
     diagnostyka = wynik.stderr.lower()
     assert "error" not in diagnostyka, f"subskrypcja w chmurze nie powiodła się: {wynik.stderr.strip()}"
     assert "refused" not in diagnostyka, f"subskrypcja w chmurze odrzucona: {wynik.stderr.strip()}"

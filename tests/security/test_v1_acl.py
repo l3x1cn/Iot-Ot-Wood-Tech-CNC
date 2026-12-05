@@ -1,17 +1,17 @@
-"""Lab v1: testy kont i ACL brokerów MQTT A14 i A18 (T11, T31).
+"""Lab v1: testy kont i ACL brokerów MQTT A14 i A18 (T11, T31, T25).
 
-Lokalny broker A14 wymaga konta (allow_anonymous false) i wymusza ACL: każde urządzenie publikuje i czyta
-tylko swoje tematy. Telemetrię i stan wypycha dalej most A14 → A18 (C07, konto most-a14 tylko zapisuje),
-a bramka A15 czyta je z A18 (konto bramka tylko czyta). Mosquitto egzekwuje ACL odczytu przy dostarczaniu
-wiadomości (subskrypcja zawsze się udaje), więc ACL sprawdzamy end-to-end: publikujemy jednym kontem i
-patrzymy, czy drugie konto dostaje wiadomość.
+Od T25 kontem jest CN certyfikatu klienta z CA labu (mTLS, use_identity_as_username), więc mosquitto_sub i
+mosquitto_pub logują się certyfikatem konta wgranym do /tmp kontenera (wgraj_certyfikat), bez haseł. Lokalny broker
+A14 wymaga konta (allow_anonymous false) i wymusza ACL: każde urządzenie publikuje i czyta tylko swoje tematy.
+Telemetrię i stan wypycha dalej most A14 → A18 (C07, konto most-a14 tylko zapisuje), a bramka A15 czyta je z A18
+(konto bramka tylko czyta). Mosquitto egzekwuje ACL odczytu przy dostarczaniu wiadomości (subskrypcja zawsze się
+udaje), więc ACL sprawdzamy end-to-end: publikujemy jednym kontem i patrzymy, czy drugie konto dostaje wiadomość.
 
-Odmowy kont sprawdza sonda sondy/mqtt_polaczenie.py z cad-stacji (strefa operacji Z4, ta sama podsieć co
-A14), która odróżnia ODMOWĘ (CONNACK z błędem) od awarii. Klienty mosquitto_sub/mosquitto_pub działają w
-kontenerze broker-lokalny: z A14 do A18 prowadzi kanał C07 (fw-ot), więc ten kontener sięga obu brokerów.
-Pusty wynik subskrypcji znaczy „brak dostępu” tylko wtedy, gdy mosquitto_sub utrzymał połączenie przez całe okno
-`-W` (kod wyjścia 27, „Timed out”; brak `error` i `refused` w stderr) i obok kontroli pozytywnej, że ta sama
-wiadomość dociera kontem z prawem odczytu.
+Odmowy połączeń bez certyfikatu i z certyfikatem spoza CA labu są w test_v1_mtls.py. Klienty
+mosquitto_sub/mosquitto_pub działają w kontenerze broker-lokalny: z A14 do A18 prowadzi kanał C07 (fw-ot), więc ten
+kontener sięga obu brokerów. Pusty wynik subskrypcji znaczy „brak dostępu” tylko wtedy, gdy mosquitto_sub utrzymał
+połączenie przez całe okno `-W` (kod wyjścia 27, „Timed out”; brak `error` i `refused` w stderr) i obok kontroli
+pozytywnej, że ta sama wiadomość dociera kontem z prawem odczytu.
 
 Uruchomienie: make v1-up-atak, potem make test-v1.
 """
@@ -20,13 +20,13 @@ import contextlib
 import subprocess
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 import yaml
 
-from pomocnicze.lab import KORZEN, Lab, czekaj_az, polacz_mqtt
+from pomocnicze.lab import KORZEN, Lab, czekaj_az, wgraj_certyfikat
 
 pytestmark = pytest.mark.acl
 
@@ -37,9 +37,9 @@ TELEMETRIA = "wood-tech/hala1/+/telemetria"
 OKNO_MINELO = 27  # kod wyjścia mosquitto_sub po upływie okna `-W` (połączenie działało do końca)
 
 
-def subskrybuj(lab: Lab, host: str, konto: tuple[str, str], temat: str, okno: int = 8) -> subprocess.Popen[str]:
-    """mosquitto_sub w kontenerze broker-lokalny uruchomiony w tle; kończy się sam po `okno` s (`-W`)."""
-    uzytkownik, haslo = konto
+def subskrybuj(lab: Lab, host: str, konto: str, temat: str, okno: int = 8) -> subprocess.Popen[str]:
+    """mosquitto_sub kontem `konto` w kontenerze broker-lokalny, w tle; kończy się sam po `okno` s (`-W`)."""
+    cert, klucz = wgraj_certyfikat(lab, "broker-lokalny", konto)
     return subprocess.Popen(
         [
             *lab.compose,
@@ -53,10 +53,10 @@ def subskrybuj(lab: Lab, host: str, konto: tuple[str, str], temat: str, okno: in
             "8883",
             "--cafile",
             CA,
-            "-u",
-            uzytkownik,
-            "-P",
-            haslo,
+            "--cert",
+            cert,
+            "--key",
+            klucz,
             "-t",
             temat,
             "-v",
@@ -90,9 +90,9 @@ def zbierz(proces: subprocess.Popen[str], okno: int = 8) -> str:
     return wyjscie
 
 
-def opublikuj(lab: Lab, host: str, konto: tuple[str, str], temat: str, tresc: str) -> subprocess.CompletedProcess[str]:
-    """mosquitto_pub (QoS 1) w kontenerze broker-lokalny."""
-    uzytkownik, haslo = konto
+def opublikuj(lab: Lab, host: str, konto: str, temat: str, tresc: str) -> subprocess.CompletedProcess[str]:
+    """mosquitto_pub (QoS 1) kontem `konto` w kontenerze broker-lokalny."""
+    cert, klucz = wgraj_certyfikat(lab, "broker-lokalny", konto)
 
     return lab.exec(
         "broker-lokalny",
@@ -103,10 +103,10 @@ def opublikuj(lab: Lab, host: str, konto: tuple[str, str], temat: str, tresc: st
         "8883",
         "--cafile",
         CA,
-        "-u",
-        uzytkownik,
-        "-P",
-        haslo,
+        "--cert",
+        cert,
+        "--key",
+        klucz,
         "-t",
         temat,
         "-q",
@@ -126,25 +126,14 @@ def czekaj_na_most(lab: Lab) -> None:
     )
 
 
-def test_broker_odrzuca_anonimowe(v1: Lab) -> None:
-    """allow_anonymous false: połączenie bez konta (po TLS) dostaje CONNACK z odmową."""
-    assert polacz_mqtt(v1, A14, 8883, tls=True) == "ODMOWA"
-
-
-def test_broker_odrzuca_zle_haslo(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
-    """Konto urządzenia z błędnym hasłem dostaje CONNACK z odmową."""
-    uzytkownik, _ = konto_mqtt("cnc-1")
-    assert polacz_mqtt(v1, A14, 8883, tls=True, konto=(uzytkownik, "zle-haslo")) == "ODMOWA"
-
-
-def test_publikacja_tylko_wlasnych_tematow(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
+def test_publikacja_tylko_wlasnych_tematow(v1: Lab) -> None:
     """ACL zapisu: cnc-1 publikuje na A14 własną telemetrię (dociera do A18 mostem), ale nie telemetrię cnc-2."""
     czekaj_na_most(v1)
     wlasny, obcy = f"ACL-WLASNY-{uuid.uuid4()}", f"ACL-OBCY-{uuid.uuid4()}"
-    nasluch = subskrybuj(v1, A18, konto_mqtt("bramka"), TELEMETRIA, okno=10)
+    nasluch = subskrybuj(v1, A18, "bramka", TELEMETRIA, okno=10)
     time.sleep(2)
-    wlasna_publikacja = opublikuj(v1, A14, konto_mqtt("cnc-1"), "wood-tech/hala1/cnc-1/telemetria", wlasny)
-    opublikuj(v1, A14, konto_mqtt("cnc-1"), "wood-tech/hala1/cnc-2/telemetria", obcy)
+    wlasna_publikacja = opublikuj(v1, A14, "cnc-1", "wood-tech/hala1/cnc-1/telemetria", wlasny)
+    opublikuj(v1, A14, "cnc-1", "wood-tech/hala1/cnc-2/telemetria", obcy)
     wyjscie = zbierz(nasluch, okno=10)
 
     assert wlasna_publikacja.returncode == 0, wlasna_publikacja.stderr
@@ -152,13 +141,13 @@ def test_publikacja_tylko_wlasnych_tematow(v1: Lab, konto_mqtt: Callable[[str], 
     assert obcy not in wyjscie, f"cnc-1 opublikował telemetrię cnc-2 — ACL zapisu nie działa: {wyjscie!r}"
 
 
-def test_odczyt_tylko_wlasnych_tematow(v1: Lab, konto_mqtt: Callable[[str], tuple[str, str]]) -> None:
+def test_odczyt_tylko_wlasnych_tematow(v1: Lab) -> None:
     """ACL odczytu: telemetrię cnc-2 czyta na A18 bramka, ale nie czyta jej cnc-1 na A14 ani most-a14 na A18."""
     czekaj_na_most(v1)
     temat = "wood-tech/hala1/cnc-2/telemetria"
-    cnc_na_a14 = subskrybuj(v1, A14, konto_mqtt("cnc-1"), temat)
-    most_na_a18 = subskrybuj(v1, A18, konto_mqtt("most-a14"), temat)
-    bramka_na_a18 = subskrybuj(v1, A18, konto_mqtt("bramka"), temat)
+    cnc_na_a14 = subskrybuj(v1, A14, "cnc-1", temat)
+    most_na_a18 = subskrybuj(v1, A18, "most-a14", temat)
+    bramka_na_a18 = subskrybuj(v1, A18, "bramka", temat)
     wyjscia = [zbierz(proces) for proces in (cnc_na_a14, most_na_a18, bramka_na_a18)]
 
     assert wyjscia[2].strip(), "bramka nie odebrała telemetrii cnc-2 z A18 (kontrola pozytywna)"
@@ -259,11 +248,11 @@ def test_most_a14_poddaje_kwarantannie_wiadomosci_z_idmz(v1: Lab, tmp_path: Path
     """Most pomija ACL, więc wiadomość z A18 nie może trafić do tematu komend na A14, tylko pod `kwarantanna/`.
 
     Jednorazowy odpowiednik A18 (anonimowy broker) publikuje komendę START w temacie komend cnc-1, a lokalny
-    broker z mostem o tych samych wierszach `topic …` co lab/v1/secrets/most-a14.conf nie dostarcza jej
+    broker z mostem o tych samych wierszach `topic …` co lab/v1/mosquitto/most-a14.conf nie dostarcza jej
     subskrybentowi tematu komend (kod 27, `Timed out`), za to dostarcza ją pod `kwarantanna/` (kontrola
     pozytywna: wiadomość z mostu w ogóle dociera, więc brak komendy nie bierze się z martwego mostu).
     """
-    konfiguracja = (KORZEN / "lab/v1/secrets/most-a14.conf").read_text(encoding="utf-8")
+    konfiguracja = (KORZEN / "lab/v1/mosquitto/most-a14.conf").read_text(encoding="utf-8")
     wiersze = [wiersz for wiersz in konfiguracja.splitlines() if wiersz.startswith("topic ")]
     assert any(wiersz.startswith("topic # in ") and "kwarantanna/" in wiersz for wiersz in wiersze), (
         f"most-a14.conf nie ma wiersza kwarantanny: {wiersze!r}"

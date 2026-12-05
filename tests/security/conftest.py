@@ -1,7 +1,6 @@
 """Fixtures testów na działającym labie; narzędzia (Lab, sondy, czekanie) są w tests/pomocnicze/lab.py."""
 
 import subprocess
-from collections.abc import Callable
 
 import pytest
 
@@ -28,21 +27,6 @@ def v0() -> Lab:
 @pytest.fixture(scope="session")
 def v1() -> Lab:
     return _uruchomiony_lab("v1", "make v1-up-atak")
-
-
-@pytest.fixture
-def konto_mqtt() -> Callable[[str], tuple[str, str]]:
-    """Czyta konto MQTT (użytkownik, hasło) z wygenerowanego pliku sekretu labu v1 (lab/v1/secrets, poza repo)."""
-
-    def czytaj(nazwa: str) -> tuple[str, str]:
-        plik = KORZEN / "lab" / "v1" / "secrets" / f"{nazwa}.env"
-        dane = {}
-        for linia in plik.read_text().splitlines():
-            klucz, _, wartosc = linia.partition("=")
-            dane[klucz.strip()] = wartosc.strip()
-        return dane["MQTT_USER"], dane["MQTT_PASSWORD"]
-
-    return czytaj
 
 
 @pytest.fixture

@@ -30,7 +30,7 @@ Sprawozdanie: [etap-3.md](sprawozdania/etap-3.md).
 
 Sprawozdanie: [etap-4.md](sprawozdania/etap-4.md).
 
-- [Model zagrożeń](bezpieczenstwo.md) ma 41 zagrożeń STRIDE dla przepływów, aktywów i magazynów danych, powiązanych z 30 technikami MITRE ATT&CK for ICS, 12 kontrolami wdrożonymi w `v1` (KO01–KO12) i 5 kontrolami planowanymi.
+- [Model zagrożeń](bezpieczenstwo.md) ma 41 zagrożeń STRIDE dla przepływów, aktywów i magazynów danych, powiązanych z 30 technikami MITRE ATT&CK for ICS, 13 kontrolami wdrożonymi w `v1` (KO01–KO13) i 4 kontrolami planowanymi.
 - Kontrolowany incydent to podmiana G-code w locie (Tampering, ZG10) w trzech pozycjach: z biura w `v0` (udana), z biura w `v1` (nieudana, brak drogi) i z wnętrza strefy Z1 w `v1`. Logi incydentu z obrabiarki, stacji CAD, brokera, zapory i ruchu strefy składa oś czasu ze wskaźnikami W1–W4 ([T17](eksperymenty/t17-logi-incydentu.md)).
 - Przed korektą pozycja C (z wnętrza Z1) była udana, bo kanał C01 nie miał podpisu ani szyfrowania. Te dowody zostały w [evidence/etap-4/](../evidence/etap-4/README.md) jako migawka sprzed korekty.
 
@@ -67,11 +67,11 @@ Liczba zagrożeń według ryzyka (tabela z [modelu zagrożeń](bezpieczenstwo.md
 | Ryzyko | v0 | v1 |
 |---|---|---|
 | wysokie | 24 | 0 |
-| średnie | 12 | 10 |
-| niskie | 2 | 31 |
+| średnie | 12 | 9 |
+| niskie | 2 | 32 |
 | — | 3 | 0 |
 
-Po `v1` żadne z 41 zagrożeń nie ma ryzyka wysokiego. Segmentacja zamyka drogę z biura, z Wi-Fi i z internetu, TLS, konta i ACL zamykają MQTT, podpis wydania i HTTPS zamykają podmianę G-code, a push C07 odcina IDMZ od OT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT albo dotyczą aktywów poza symulacją.
+Po `v1` żadne z 41 zagrożeń nie ma ryzyka wysokiego. Segmentacja zamyka drogę z biura, z Wi-Fi i z internetu, TLS z certyfikatami klientów (mTLS) i ACL zamykają MQTT, podpis wydania i HTTPS zamykają podmianę G-code, a push C07 odcina IDMZ od OT. Ryzyko średnie mają zagrożenia, które wymagają wcześniejszego przejęcia urządzenia w strefie OT albo dotyczą aktywów poza symulacją.
 
 ## Ograniczenia
 
@@ -80,14 +80,14 @@ Po `v1` żadne z 41 zagrożeń nie ma ryzyka wysokiego. Segmentacja zamyka drog�
 - **Powtórzenie podpisanego programu (ZG22).** Podpis wiąże nazwę i treść programu, ale nie maszynę ani czas. Urządzenie przejęte w strefie Z1 może ponownie wysłać legalny program; skutkiem jest wadliwy, ale niegroźny wyrób.
 - **Modbus bez uwierzytelnienia (ZG16, ZG26, ZG38, KP05).** Protokołu nie zmienimy, więc PLC odpylania chroni tylko kanał C05 z jednym klientem. Kto znajdzie się w strefie z tym kanałem, zapisze cewki bez żadnej kontroli.
 - **Ruch wewnątrz strefy nie jest filtrowany (ZG25, KP06).** Obrabiarki widzą się w jednej sieci L2, więc zatrucie ARP w Z1 działa. Podmianę programu zatrzymuje KO11, a izolacja portów zostaje rekomendacją produkcyjną.
-- **Hasła zamiast certyfikatów klientów (ZG33, KP02).** Skradzione hasło urządzenia działa z każdego hosta w strefie, z której jest kanał do brokera. Zamyka to mTLS (T25).
+- **Klucz klienta na przejętym urządzeniu (ZG33, KO13).** Od T25 brokery wpuszczają tylko klienta z certyfikatem z CA labu, więc samo hasło nic nie daje. Kto przejmie urządzenie, ma jego klucz i publikuje w jego imieniu, ale tylko w granicach ACL. Odwoływania certyfikatów (CRL) w labie nie ma.
 - **Rozliczalność (ZG23, ZG27, KP03).** Zapory tylko liczą odrzucone pakiety, a obrabiarka i PLC nie zapisują, kto wgrał program albo zmienił cewkę. Logi incydentu zbiera T17, a bieżący podgląd da dashboard (T27).
 - **Dane z symulacji (ZG15, KP04).** Model anomalii uczyliśmy na prądzie z modelu symulatora, a QEMU nie emuluje ADC. Na prawdziwej obrabiarce trzeba go douczyć na nowych programach i materiałach.
 
 ## Wnioski
 
 1. Segmentacja według Purdue z IDMZ i dwiema zaporami daje najwięcej: sama usuwa większość ryzyk wysokich, bo atak z biura nie dociera do żadnego urządzenia OT.
-2. Segmentacja nie chroni przed atakującym, który już jest w strefie. Tam działają kontrole na samych danych: TLS i ACL dla MQTT oraz podpis wydania dla G-code (KO11). To one zamknęły ZG10, główne zagrożenie scenariusza.
+2. Segmentacja nie chroni przed atakującym, który już jest w strefie. Tam działają kontrole na samych danych: mTLS i ACL dla MQTT oraz podpis wydania dla G-code (KO11). To one zamknęły ZG10, główne zagrożenie scenariusza.
 3. Detekcja anomalii na brzegu (KP04) uzupełnia integralność: widzi skutek podmiany bez sieci i bez chmury, ale nie zapobiega pierwszym sekundom złej obróbki.
 4. Testy spójności dokumentacji z labem i e2e w CI pozwoliły wykryć błędy architektury (korekta T28–T33), zanim trafiły do sprawozdania końcowego.
 
