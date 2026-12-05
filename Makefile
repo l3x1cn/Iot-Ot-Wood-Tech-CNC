@@ -33,7 +33,7 @@ CZAS ?= 60
         test-v0 test-v1 test-tampering test-tampering-v1 test-odpylanie test-odpylanie-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
         v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 t26 \
-        t27-up t27-down t27-esp32 test-dashboard
+        t27-up t27-down t27-esp32 test-dashboard demo-weryfikuj demo-paczka demo-wczytaj
 
 help:
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
@@ -65,6 +65,9 @@ help:
 	@echo "make t19           T19: zbiory pradu wrzeciona do Edge Impulse w edge-ai/dane/ (bez labu, kilka sekund)"
 	@echo "make t20           T20: model anomalii pradu, int8, metryki i naglowek C w edge-ai/model/ (bez labu, kilka sekund)"
 	@echo "make t21           T21: firmware ESP32 z modelem T20 w QEMU bez sieci, log UART i opoznienia w evidence/etap-5/ (obraz ESP-IDF ok. 4 GB, potem ok. 1 min)"
+	@echo "make demo-weryfikuj cosign verify obrazow WT_REJESTR/<obraz>:WT_TAG (T24, docs/demo.md)"
+	@echo "make demo-paczka   T24: docker save wszystkich obrazow labu do DEMO_PACZKA (plan B bez sieci)"
+	@echo "make demo-wczytaj  T24: docker load z DEMO_PACZKA"
 	@echo "make t27-up        T27: dashboard bezpieczenstwa (Grafana, Loki, Alloy) na http://127.0.0.1:3000, logi labu z hosta"
 	@echo "make t27-esp32     T27: powtorka logu UART ESP32 z T21 (UART=$(UART)) do dashboardu"
 	@echo "make t27-down      T27: zatrzymuje dashboard"
@@ -199,6 +202,25 @@ obrazy:
 pull:
 	$(V0) pull
 	$(V1) pull
+	$(MONITORING) pull
+
+# T24: scenariusz demo na obronę (docs/demo.md). Obrazy z rejestru zamiast budowania: weryfikacja podpisów cosign
+# (tożsamość jak przy publikacji: ci.yml z main albo tagu v*), paczka na plan B bez sieci i jej wczytanie.
+DEMO_PACZKA ?= demo/obrazy-$(WT_TAG).tar
+demo-weryfikuj:
+	@for obraz in $(OBRAZY); do \
+	  cosign verify "$(WT_REJESTR)/$$obraz:$(WT_TAG)" --certificate-identity-regexp '$(PUBLIKUJ_TOZSAMOSC)' \
+	    --certificate-oidc-issuer $(PUBLIKUJ_OIDC) >/dev/null || { echo "podpis $$obraz:$(WT_TAG) NIE przechodzi"; exit 1; }; \
+	  echo "podpis $$obraz:$(WT_TAG): OK"; \
+	done
+
+demo-paczka:
+	@mkdir -p $(dir $(DEMO_PACZKA))
+	docker save -o $(DEMO_PACZKA) $$( { $(V0) config --images; $(V1) config --images; $(MONITORING) config --images; } | sort -u)
+	@ls -lh $(DEMO_PACZKA)
+
+demo-wczytaj:
+	docker load -i $(DEMO_PACZKA)
 
 # Wszystkie testy na działającym labie (joby e2e-v0 i e2e-v1); markery v0/v1 nadaje tests/security/conftest.py.
 test-v0:

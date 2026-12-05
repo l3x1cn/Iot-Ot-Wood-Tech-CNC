@@ -12,3 +12,6 @@ lab/**/secrets/
 
 # Wyniki kontroli generowane lokalnie i w CI
 reports/
+
+# Paczka obrazów na demo (make demo-paczka, plan B T24)
+demo/
