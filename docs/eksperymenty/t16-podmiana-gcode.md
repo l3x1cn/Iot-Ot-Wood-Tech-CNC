@@ -40,8 +40,8 @@ Lab stawia i nagrywa skrypt [`scripts/eksperyment_t16.sh`](../../scripts/ekspery
 | C | `v1` strefy | `atakujacy-z1` 10.10.11.66 (komórka CNC, Z1) | fw-ot 10.10.11.254 ↔ cnc-1 10.10.11.11 | podmiana **nieudana** (KO11) |
 
 > **Migawka dowodów.** Wynik pozycji C w tabeli powyżej to stan po korekcie (KO11). Dowody w `evidence/etap-4/`
-> pokazują stan sprzed korekty (commit `2539592`), w którym pozycja C była **udana** (HTTP 8080, bez podpisu);
-> odświeżenie dowodów to zadanie T34.
+> pokazują stan sprzed korekty (commit `2539592`), w którym pozycja C była **udana** (HTTP 8080, bez podpisu).
+> Dowody po korekcie (T34) są w [evidence/etap-4/po-korekcie/](../../evidence/etap-4/po-korekcie/README.md).
 
 ### Pozycja A — v0, atak z biura (udany)
 
@@ -86,9 +86,8 @@ make v0-up-atak && make test-tampering      # pozycja A (udana)
 make v1-up-atak && make test-tampering-v1   # pozycje B i C (nieudane)
 ```
 
-> **Uwaga: `make t16` kasuje i nadpisuje migawkę dowodów.** Skrypt `eksperyment_t16.sh` zapisuje do
-> `evidence/etap-4/` i najpierw usuwa pliki T16 (`zrzut-t16-*.txt`, `konsola-t16.txt`, `logi-*.txt`,
-> `zapory-v1.txt`, nagrania `.pcap`). Katalog jest zamrożoną migawką sprzed korekty (commit `2539592`),
-> którą cytuje [sprawozdanie Etapu 4](../sprawozdania/etap-4.md), a odświeżenie dowodów to zadanie T34.
-> Do tego czasu nie uruchamiaj `make t16` w obecnym commicie ani na gałęzi roboczej bez kopii katalogu;
-> odtworzenie dawnego stanu: `git switch --detach 2539592 && make t16`.
+> **Gdzie zapisuje `make t16`.** Od T34 skrypt `eksperyment_t16.sh` zapisuje do
+> [evidence/etap-4/po-korekcie/](../../evidence/etap-4/po-korekcie/README.md) (inny katalog: `T16_WYJSCIE=<katalog>`).
+> Katalog `evidence/etap-4/` to zamrożona migawka sprzed korekty (commit `2539592`), którą cytuje
+> [sprawozdanie Etapu 4](../sprawozdania/etap-4.md); test skrótów w `tests/dokumentacja/test_dowody_etap_4.py`
+> pilnuje, żeby się nie zmieniła. Odtworzenie dawnego stanu: `git switch --detach 2539592 && make t16`.

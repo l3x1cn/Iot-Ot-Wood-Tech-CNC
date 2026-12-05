@@ -4,27 +4,30 @@
 # Uruchamia w labie v1 pozycję C eksperymentu T16: przejęte urządzenie w strefie komórki Z1
 # (`atakujacy-z1`) próbuje podmienić posuw w kanale C01 (zapora fw-ot -> cnc-1, HTTPS 8443). Po KO11 (T30)
 # ta pozycja jest nieudana: obrabiarka odrzuca program bez poprawnego podpisu wydania (`program_odrzucony`).
+# W trakcie ataku atakujący wysyła też zmieniony program prosto na obrabiarkę (bez podpisu i z fałszywym podpisem).
 # Incydent z udaną podmianą (stan sprzed korekty) odtwarza commit 2539592: git switch --detach 2539592 && make t17.
-# Filtry tshark (HTTP) opisują jeszcze ruch jawny; pełne dostosowanie do stanu po korekcie to T34.
 # Przebieg (ok. 5 min): okres normalnej pracy -> atak (90 s) -> powrót do normy po wygaśnięciu ataku.
+# Wynik w evidence/etap-4/po-korekcie/t17-* (T34); inny katalog: T17_WYJSCIE=<katalog>.
 #
 # Zbiera ślady ze wszystkich źródeł, każde z czasem UTC:
-#   - obrabiarka cnc-1 i stacja CAD: logi JSON (program_wyslany / program_wczytany / przeciazenie_wrzeciona),
+#   - obrabiarka cnc-1 i stacja CAD: logi JSON (program_wyslany / program_wczytany / program_odrzucony /
+#     blad_polaczenia / blad_wysylki / przeciazenie_wrzeciona),
 #   - broker A14: własny log; telemetria wszystkich obrabiarek z brokera A18 w IDMZ (wypycha ją most A14;
 #     subskrypcja kontem `bramka`, tylko odczyt),
 #   - zapora fw-ot: liczniki reguł forward i tablica sąsiadów (ARP) przed, w trakcie i po ataku,
 #   - cnc-1: tablica ARP w tych samych chwilach,
-#   - sieć: nagranie strefy Z1 i wyciągi tshark (odpowiedzi ARP, żądania POST /program),
+#   - sieć: nagranie strefy Z1 i wyciągi tshark (odpowiedzi ARP, powitania TLS ClientHello na 8443: kto otwiera
+#     sesję z obrabiarką; treści programu po KO11 w nagraniu nie widać),
 #   - konsola atakującego (czego nie ma w żadnym logu ofiary, ale pomaga ułożyć oś czasu).
 # Na końcu scripts/os_czasu_incydentu.py składa z tego oś czasu, zdarzenia JSON i telemetrię CSV z etykietą.
 #
-# Uruchomienie: make t17. Lab v1 musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
+# Uruchomienie: make t17 (albo workflow `dowody`, cel t17). Lab v1 musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
 OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
-OUT=evidence/etap-4
+OUT="${T17_WYJSCIE:-evidence/etap-4/po-korekcie}"
 COMPOSE=(docker compose -f lab/v1/compose.yaml --profile atak)
 TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY" -n)
 LEGALNY=$(sha256sum lab/wspolne/projekty/blat-stolu.nc | cut -d' ' -f1)
@@ -60,7 +63,7 @@ skroty_cnc1() {
     cut -d'"' -f4
 }
 
-make v1-certs v1-passwd v1-podpisy obrazy
+make v1-certs v1-podpisy obrazy
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120
 echo "[T17] czekam na pierwszy legalny program na cnc-1 (przez zaporę OT)"
 for _ in $(seq 1 50); do
@@ -74,13 +77,16 @@ docker run -d --rm --no-healthcheck --name wt-t17-z1 --net host --cap-add NET_RA
 
 # Telemetria z brokera A18 (wypychana tam mostem z A14): subskrypcja kontem `bramka` (w ACL tylko odczyt
 # telemetrii), znacznik czasu (%I) to chwila odbioru na A18.
-# Hasło czytamy z lab/v1/secrets (poza repo); do dowodów trafia tylko treść wiadomości.
-HASLO=$(grep '^MQTT_PASSWORD=' lab/v1/secrets/bramka.env | cut -d= -f2)
+# T25 (mTLS): A18 wpuszcza tylko z certyfikatem klienta z CA labu, więc certyfikat konta `bramka`
+# (lab/v1/certs/klienci, poza repo) trafia na czas nagrania do /tmp kontenera broker-idmz.
+KLIENT=lab/v1/certs/klienci/bramka
+for plik in bramka.crt bramka.key; do
+  "${COMPOSE[@]}" exec -T broker-idmz sh -c "mkdir -p /tmp/klient && cat > /tmp/klient/$plik" <"$KLIENT/$plik"
+done
 "${COMPOSE[@]}" exec -T broker-idmz timeout "$CZAS" mosquitto_sub -h 10.10.35.14 -p 8883 \
-  --cafile /mosquitto/certs/ca.crt -u bramka -P "$HASLO" -t 'wood-tech/hala1/+/telemetria' \
-  -F '%I\t%t\t%p' >"$OUT/t17-telemetria.tsv" 2>/dev/null </dev/null &
+  --cafile /mosquitto/certs/ca.crt --cert /tmp/klient/bramka.crt --key /tmp/klient/bramka.key \
+  -t 'wood-tech/hala1/+/telemetria' -F '%I\t%t\t%p' >"$OUT/t17-telemetria.tsv" 2>/dev/null </dev/null &
 TELEMETRIA=$!
-unset HASLO
 
 sleep 3
 migawka "przed atakiem"
@@ -101,6 +107,19 @@ NARZEDZIE=$!
 
 sleep 20
 migawka "w trakcie ataku"
+# Przechwycenie TLS nic nie daje, więc atakujący wysyła zmieniony program prosto na obrabiarkę (zna treść, nie ma
+# klucza wydania). Obrabiarka odrzuca oba żądania (`program_odrzucony`: brak_podpisu, zly_podpis).
+FALSZYWY="X-Podpis: $(head -c 64 /dev/zero | base64 -w0)"
+for opis in "bez podpisu" "z fałszywym podpisem"; do
+  naglowek=()
+  [ "$opis" = "bez podpisu" ] || naglowek=(-H "$FALSZYWY")
+  kod=$(sed 's/F3000/F9000/' lab/wspolne/projekty/blat-stolu.nc |
+    "${COMPOSE[@]}" exec -T atakujacy-z1 curl -sk -o /dev/null -w '%{http_code}' -m 10 -X POST \
+      -H 'X-Program: blat-stolu.nc' "${naglowek[@]}" --data-binary @- https://10.10.11.11:8443/program) || true
+  echo "$(teraz) [wstrzykniecie] POST https://10.10.11.11:8443/program (F9000, $opis) -> HTTP ${kod:-brak}" \
+    >>"$OUT/t17-konsola-atakujacego.txt"
+  sleep 5
+done
 wait "$NARZEDZIE" || true
 echo "$(teraz) [atak] koniec" >>"$OUT/t17-konsola-atakujacego.txt"
 sleep 5
@@ -114,12 +133,13 @@ docker wait wt-t17-z1 >/dev/null 2>&1 || true
 "${COMPOSE[@]}" logs --no-log-prefix --no-color cad-stacja >"$OUT/t17-logi-cad-stacja.jsonl" 2>/dev/null
 "${COMPOSE[@]}" logs --no-log-prefix --no-color broker-lokalny >"$OUT/t17-logi-broker.txt" 2>/dev/null
 
-# Wyciągi z nagrania: odpowiedzi ARP (kto ogłasza który adres) i żądania POST /program (kto wgrywa program).
+# Wyciągi z nagrania: odpowiedzi ARP (kto ogłasza który adres) i powitania TLS na 8443 (kto otwiera sesję
+# z obrabiarką). Po KO11 C01 jest szyfrowany, więc filtr HTTP `POST /program` nic by nie znalazł.
 "${TSHARK[@]}" -r /cap/t17-z1-komorka.pcap -Y 'arp.opcode == 2' -T fields -E separator=/t \
   -e frame.time_epoch -e eth.src -e arp.src.proto_ipv4 -e arp.dst.proto_ipv4 >"$OUT/t17-pcap-arp.tsv" 2>/dev/null || true
-"${TSHARK[@]}" -r /cap/t17-z1-komorka.pcap -Y 'http.request.method == "POST"' -T fields -E separator=/t \
-  -e frame.time_epoch -e eth.src -e ip.src -e ip.dst -e http.request.uri -e http.content_length_header \
-  >"$OUT/t17-pcap-http.tsv" 2>/dev/null || true
+"${TSHARK[@]}" -r /cap/t17-z1-komorka.pcap -d tcp.port==8443,tls -Y 'tls.handshake.type == 1 && tcp.dstport == 8443' \
+  -T fields -E separator=/t -e frame.time_epoch -e eth.src -e ip.src -e ip.dst -e tcp.dstport \
+  >"$OUT/t17-pcap-tls.tsv" 2>/dev/null || true
 
 "${COMPOSE[@]}" down
 

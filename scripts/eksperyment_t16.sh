@@ -8,15 +8,19 @@
 #      C01 idzie po HTTPS, a obrabiarka odrzuca program bez poprawnego podpisu wydania (`program_odrzucony`).
 # Narzędzie: lab/obrazy/atakujacy/podmien_gcode.py (arpspoof + nftables redirect + proxy HTTP).
 # Dowód podmiany: obrabiarka loguje `program_wczytany` z innym SHA-256 niż stacja CAD w `program_wyslany`.
-# Wynik w evidence/etap-4/ (nagrania, zrzuty tshark, konsola atakującego, logi labu, liczniki zapór).
+# Po nieudanym przechwyceniu w pozycji C atakujący wysyła zmieniony program prosto na obrabiarkę (bez podpisu
+# i z fałszywym podpisem): dowód KO11 to dwa wpisy `program_odrzucony` z jego adresem.
+# Wynik w evidence/etap-4/po-korekcie/ (T34; nagrania, zrzuty tshark, konsola, logi labu, liczniki zapór).
+# Migawka sprzed korekty w evidence/etap-4/ zostaje bez zmian; inny katalog: T16_WYJSCIE=<katalog>.
 #
-# Uruchomienie: make t16. Oba laby muszą być wyłączone (make v0-down v1-down); skrypt je zatrzymuje.
+# Uruchomienie: make t16 (albo workflow `dowody`, cel t16). Oba laby muszą być wyłączone (make v0-down v1-down);
+# skrypt je zatrzymuje.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OBRAZ_ROUTER="${WT_REJESTR:-wood-tech}/router:${WT_TAG:-dev}"
 OBRAZ_ATAKUJACY="${WT_REJESTR:-wood-tech}/atakujacy:${WT_TAG:-dev}"
-OUT=evidence/etap-4
+OUT="${T16_WYJSCIE:-evidence/etap-4/po-korekcie}"
 PODMIEN=/usr/local/bin/podmien_gcode.py
 TSHARK=(docker run --rm --network none -v "$PWD/$OUT:/cap:ro" --entrypoint tshark "$OBRAZ_ATAKUJACY" -n)
 KONSOLA=$OUT/konsola-t16.txt
@@ -43,6 +47,17 @@ nagraj() {
 skroty_cnc1() {
   docker compose -f "$COMPOSE" --profile atak logs --no-log-prefix cnc-1 2>/dev/null |
     grep program_wczytany | grep blat-stolu.nc | grep -o '"sha256": "[0-9a-f]*"' | cut -d'"' -f4
+}
+
+# Pozycja C po KO11: zmieniony program (F3000 -> F9000) wysłany z atakujacy-z1 prosto na cnc-1 po HTTPS.
+# Atakujący zna treść programu, ale nie ma klucza wydania. $1 = opis, dalej opcjonalny nagłówek dla curl.
+wstrzyknij() {
+  local opis=$1 kod
+  shift
+  kod=$(sed 's/F3000/F9000/' lab/wspolne/projekty/blat-stolu.nc |
+    docker compose -f "$COMPOSE" --profile atak exec -T atakujacy-z1 curl -sk -o /dev/null -w '%{http_code}' -m 10 \
+      -X POST -H 'X-Program: blat-stolu.nc' "$@" --data-binary @- https://10.10.11.11:8443/program) || true
+  echo "[C] wstrzykniecie ($opis): POST https://10.10.11.11:8443/program -> HTTP ${kod:-brak}" | tee -a "$KONSOLA"
 }
 
 # Czeka (do 100 s) aż cnc-1 odbierze legalny program — punkt odniesienia przed atakiem.
@@ -102,7 +117,7 @@ docker compose -f "$COMPOSE" --profile atak down
 # ---------------------------------------------------------------------------------------------------
 COMPOSE=lab/v1/compose.yaml
 CZAS=170
-make v1-certs v1-passwd v1-podpisy
+make v1-certs v1-podpisy
 docker compose -f "$COMPOSE" --profile atak up -d --wait --wait-timeout 120
 echo "[B/C] v1: czekam na pierwszy legalny program przez zaporę OT"
 czekaj_na_legalny
@@ -128,6 +143,10 @@ if czekaj_na_podmiane; then
 else
   wynik "[C] WYNIK: z wnetrza Z1 podmiana NIEUDANA (KO11: HTTPS i podpis wydania)"
 fi
+echo "[C] v1: zmieniony program prosto na cnc-1 (bez podpisu i z fałszywym podpisem)"
+wstrzyknij "bez podpisu"
+wstrzyknij "falszywy podpis" -H "X-Podpis: $(head -c 64 /dev/zero | base64 -w0)"
+sleep 2
 
 docker wait wt-t16-v1-z1-komorka wt-t16-v1-z6-biuro >/dev/null 2>&1 || true
 docker compose -f "$COMPOSE" --profile atak logs --no-color --timestamps cad-stacja cnc-1 2>/dev/null |
@@ -167,4 +186,4 @@ docker compose -f "$COMPOSE" --profile atak down
 echo
 echo "=== Podsumowanie (konsola-t16.txt) ==="
 grep WYNIK "$KONSOLA" 2>/dev/null || grep -h "WYNIK" "$OUT"/*.txt 2>/dev/null || true
-find "$OUT" -mindepth 1 -maxdepth 1 ! -name 't17-*' -exec ls -ld {} +
+find "$OUT" -mindepth 1 -maxdepth 1 ! -name 't17-*' ! -name README.md -exec ls -ld {} +

@@ -8,7 +8,7 @@ export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
 V0 := docker compose -f lab/v0/compose.yaml --profile atak
 V1 := docker compose -f lab/v1/compose.yaml --profile atak
 # Usługi labu v1 bez przejętego komputera biurowego (biuro-pc ma profil `atak`).
-V1_USLUGI := fw-ot fw-it broker-lokalny broker-idmz cnc-1 cnc-2 plc-odpylanie serwer cad-stacja chmura-mqtt bramka
+V1_USLUGI := fw-ot fw-it broker-lokalny broker-idmz cnc-1 cnc-2 plc-odpylanie hmi serwer cad-stacja chmura-mqtt bramka
 
 # Obrazy labu (docker-bake.hcl). WT_REJESTR i WT_TAG wybierają nazwy obrazów w compose i skryptach;
 # BUDUJ=nie stawia lab z obrazów pobranych przez make pull (np. z GHCR), bez budowania.
@@ -23,16 +23,16 @@ ifeq ($(strip $(OBRAZY)),)
 $(error nie znaleziono celów grupy default w docker-bake.hcl)
 endif
 # Skrypty powłoki sprawdzane przez shellcheck (make lint).
-SKRYPTY := scripts/*.sh lab/v1/gen-secrets.sh lab/v1/certs/gen-certs.sh lab/obrazy/router/start.sh lab/obrazy/atakujacy/brama.sh lab/obrazy/bramka/start.sh
+SKRYPTY := scripts/*.sh lab/v1/certs/gen-certs.sh lab/obrazy/router/start.sh lab/obrazy/atakujacy/brama.sh lab/obrazy/bramka/start.sh
 ZBUDUJ := $(if $(filter tak,$(BUDUJ)),obrazy)
 # up czeka na healthchecki (cnc, plc, zapory); usługa bez healthchecka jest gotowa, gdy działa.
 UP := up -d --wait --wait-timeout 120
 CZAS ?= 60
 
-.PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka \
+.PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka test-hmi \
         test-v0 test-v1 test-tampering test-tampering-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-passwd v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 \
+        v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 \
         t27-up t27-down t27-esp32 test-dashboard
 
 help:
@@ -53,6 +53,7 @@ help:
 	@echo "make test-pki      testy TLS/PKI na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-acl      testy kont i ACL MQTT na dzialajacym labie v1 (najpierw make v1-up-atak)"
 	@echo "make test-bramka   testy bramki Node-RED do chmury na dzialajacym labie v1 (najpierw make v1-up-atak)"
+	@echo "make test-hmi      T35: panel HMI w Z3 steruje CNC i PLC, inne strefy nie (najpierw make v1-up-atak)"
 	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
 	@echo "make test-tampering-v1 T16: ten sam atak z biura i z wnetrza Z1 nieudany w v1 (najpierw make v1-up-atak)"
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
@@ -75,8 +76,7 @@ help:
 	@echo "make v0-przeplywy  polaczenia widoczne w pliku pcap (PCAP=plik.pcap), do porownania z tabela przeplywow"
 	@echo "make v0-analiza    nagranie v0 ze scenariuszem ataku z biura i zrzuty tshark do evidence/etap-3/ (ok. 2 min)"
 	@echo "make v0-down       zatrzymuje i usuwa kontenery i sieci labu v0"
-	@echo "make v1-certs      wlasne CA i certy TLS labu v1 (brokery, serwer, obrabiarki; klucze zostaja lokalnie)"
-	@echo "make v1-passwd     konta urzadzen i hasla MQTT labu v1 (ACL; hasla zostaja lokalnie)"
+	@echo "make v1-certs      wlasne CA i certy TLS labu v1 (brokery, serwer, obrabiarki, klienci MQTT; klucze lokalnie)"
 	@echo "make v1-podpisy    klucz wydania i podpisy programow G-code labu v1 (KO11; klucz zostaje lokalnie)"
 	@echo "make v1-up         lab v1 (siec zabezpieczona): strefy, dwie zapory nftables, lokalny broker"
 	@echo "make v1-up-atak    jak v1-up, plus przejety komputer biurowy w strefie biura (biuro-pc)"
@@ -193,7 +193,7 @@ obrazy:
 
 # Pobranie obrazów labu z rejestru, np. make pull WT_REJESTR=ghcr.io/l3x1cn/iot-ot-wood-tech-cnc WT_TAG=main;
 # potem lab startuje bez budowania: make v1-up BUDUJ=nie z tymi samymi zmiennymi.
-pull: v1-passwd
+pull:
 	$(V0) pull
 	$(V1) pull
 
@@ -261,6 +261,11 @@ test-dashboard:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m dashboard -v --junitxml=reports/junit-dashboard.xml
 
+# T35: panel operatora HMI A10 w Z3 (podzbiór make test-v1): tests/security, marker hmi; najpierw make v1-up-atak.
+test-hmi:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m hmi -v --junitxml=reports/junit-hmi.xml
+
 # Eksperyment T16: podmiana G-code w locie udana w labie v0 (podzbiór make test-v0); najpierw make v0-up-atak.
 test-tampering:
 	@mkdir -p reports
@@ -280,15 +285,11 @@ v0-up-atak: $(ZBUDUJ)
 v0-down:
 	$(V0) down
 
-# Certyfikaty TLS labu v1 (T10, T29): wlasne CA + certy serwerowe (brokery, serwer, obrabiarki), generowane skryptem.
+# Certyfikaty TLS labu v1 (T10, T29, T25): wlasne CA, certy serwerowe (brokery, serwer, obrabiarki) i klientow MQTT
+# (mTLS: urzadzenia, panel HMI, most A14, bramka, klient chmury), generowane skryptem.
 # Idempotentne; klucze prywatne zostaja lokalnie (.gitignore, bramka gitleaks). v1-up* wolaja je same (prereq).
 v1-certs:
 	@bash lab/v1/certs/gen-certs.sh
-
-# Konta urzadzen i hasla MQTT labu v1 (T11, ACL): generowane skryptem (mosquitto_passwd z obrazu brokera).
-# Idempotentne; hasla i pliki hasel zostaja lokalnie (lab/v1/secrets, .gitignore, bramka gitleaks).
-v1-passwd:
-	@bash lab/v1/gen-secrets.sh
 
 # Podpis wydania programów G-code (T30, KO11): klucz Ed25519 i podpisy w lab/v1/secrets/podpis (poza repo).
 # Idempotentne: klucz powstaje raz, podpisy Ed25519 są deterministyczne. v1-up* wołają je same.
@@ -297,10 +298,10 @@ v1-podpisy:
 	PYTHONPATH=lab/obrazy/sim uv run --locked python -m wtsim.podpis klucz $(PODPIS)
 	PYTHONPATH=lab/obrazy/sim uv run --locked python -m wtsim.podpis podpisz $(PODPIS)/gcode-wydanie.key lab/wspolne/projekty $(PODPIS)/podpisy
 
-v1-up: v1-certs v1-passwd v1-podpisy $(ZBUDUJ)
+v1-up: v1-certs v1-podpisy $(ZBUDUJ)
 	$(V1) $(UP) $(V1_USLUGI)
 
-v1-up-atak: v1-certs v1-passwd v1-podpisy $(ZBUDUJ)
+v1-up-atak: v1-certs v1-podpisy $(ZBUDUJ)
 	$(V1) $(UP)
 
 v1-down:
@@ -365,21 +366,25 @@ v0-analiza:
 
 # Eksperyment T16 (Tampering G-code): trzy pozycje atakującego — podmiana w locie z biura w v0 (udana),
 # ten sam atak z biura w v1 (nieudany, segmentacja) i podmiana z wnętrza strefy Z1 w v1 (nieudana po KO11:
-# HTTPS i podpis wydania). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/. Oba laby
-# muszą być wyłączone (make v0-down v1-down); skrypt zatrzymuje je na końcu.
+# HTTPS i podpis wydania). Nagrywa sieci, zrzuca tshark, logi labu i liczniki zapór do evidence/etap-4/po-korekcie/
+# (T34; migawka sprzed korekty w evidence/etap-4/ zostaje). Oba laby muszą być wyłączone (make v0-down v1-down);
+# skrypt zatrzymuje je na końcu.
 t16:
 	@bash scripts/eksperyment_t16.sh
 
 # Logi incydentu T17: incydent z T16 (podmiana G-code z wnętrza strefy Z1, lab v1) z okresem normalnej pracy
 # przed i po ataku. Ślady obrabiarki, stacji CAD, brokera A14 (log i telemetria), zapory fw-ot, tablic ARP
-# i nagrania strefy Z1, a z nich oś czasu i telemetria z etykietą pod AI (Etap 5). Wynik: evidence/etap-4/t17-*.
+# i nagrania strefy Z1, a z nich oś czasu i telemetria z etykietą pod AI (Etap 5).
+# Wynik: evidence/etap-4/po-korekcie/t17-* (T34).
 # Lab v1 musi być wyłączony (make v1-down); skrypt zatrzymuje go na końcu.
 t17:
 	@bash scripts/logi_incydentu_t17.sh
 
 # Oś czasu T17 od nowa z zebranych plików (bez labu), np. po zmianie reguł wskaźników.
+# Domyślnie dowody po korekcie; migawka sprzed korekty: make t17-os-czasu T17_WYJSCIE=evidence/etap-4.
+T17_WYJSCIE ?= evidence/etap-4/po-korekcie
 t17-os-czasu:
-	python3 scripts/os_czasu_incydentu.py evidence/etap-4 \
+	python3 scripts/os_czasu_incydentu.py $(T17_WYJSCIE) \
 	  --legalny $$(sha256sum lab/wspolne/projekty/blat-stolu.nc | cut -d' ' -f1)
 
 # Zbiory prądu wrzeciona T19 do Edge Impulse (Etap 5): trening tylko z pracy normalnej, test z normą i anomaliami

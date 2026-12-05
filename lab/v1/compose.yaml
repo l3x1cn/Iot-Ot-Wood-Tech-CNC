@@ -11,10 +11,12 @@
 #   a kontenery, także z NET_ADMIN, nie widzą jego usług ani internetu.
 #
 # MQTT działa tylko po TLS na 8883 (T10) z kontami urządzeń i ACL (T11): brokery A14, A18 i A09 mają certy
-# z własnego CA (lab/v1/certs; certy z tego CA mają też serwer projektów i obrabiarki cnc-1 i cnc-2), a hasła
-# i pliki haseł generuje make v1-passwd (lab/v1/secrets, poza repo); każde urządzenie publikuje i czyta tylko
-# swoje tematy. Bramkę Node-RED do chmury daje T12.
-# Kanały C05/C06/C08/C10 dotyczą aktywów poza symulacją.
+# z własnego CA (lab/v1/certs; certy z tego CA mają też serwer projektów i obrabiarki cnc-1 i cnc-2). Od T25
+# klienci logują się certyfikatami z tego CA (mTLS, lab/v1/certs/klienci, make v1-certs, klucze poza repo); CN
+# certyfikatu to konto w ACL, a haseł nie ma. Każde urządzenie publikuje i czyta tylko swoje tematy.
+# Bramkę Node-RED do chmury daje T12.
+# Panel operatora HMI A10 w strefie nadzoru Z3 (T35) to jedyna legalna ścieżka sterowania: Modbus do PLC odpylania
+# (C05) i komendy START/STOP przez A14 kontem `hmi` (C06). Kanały C08 i C10 dotyczą aktywów poza symulacją.
 # G-code idzie po HTTPS z podpisem wydania (KO11, T30): serwer A04 podaje program i podpis (443), stacja CAD
 # wysyła je na obrabiarki (8443), a obrabiarka wczytuje tylko program z poprawnym podpisem. Kanał C07 jest
 # pushem (KO12, T31): lokalny broker A14 sam wypycha telemetrię i stan mostem do brokera A18 w IDMZ,
@@ -128,9 +130,9 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/broker-lokalny:/mosquitto/certs:ro
-      - ./secrets/passwd:/mosquitto/secrets/passwd:ro
       - ./mosquitto/acl:/mosquitto/config/acl:ro
-      - ./secrets/most-a14.conf:/mosquitto/config/conf.d/most-a14.conf:ro
+      - ./mosquitto/most-a14.conf:/mosquitto/config/conf.d/most-a14.conf:ro
+      - ./certs/klienci/most-a14:/mosquitto/klient:ro   # certyfikat klienta mostu do A18 (T25)
     networks:
       z4-operacje: { ipv4_address: 10.10.30.14 }
     mem_limit: 32m
@@ -148,7 +150,6 @@ services:
     volumes:
       - ./mosquitto/idmz.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/broker-idmz:/mosquitto/certs:ro
-      - ./secrets/idmz_passwd:/mosquitto/secrets/idmz_passwd:ro
       - ./mosquitto/idmz-acl:/mosquitto/config/idmz-acl:ro
     networks: { z5-idmz: { ipv4_address: 10.10.35.14 } }
     mem_limit: 32m
@@ -165,6 +166,8 @@ services:
       MQTT_HOST: 10.10.30.14
       MQTT_PORT: "8883"
       MQTT_CA: /certs/ca.crt
+      MQTT_CERT: /certs/klient/cnc-1.crt
+      MQTT_KEY: /certs/klient/cnc-1.key
       HTTP_PORT: "8443"
       HTTP_TLS_CERT: /certs/cnc/cnc-1.crt
       HTTP_TLS_KEY: /certs/cnc/cnc-1.key
@@ -173,8 +176,8 @@ services:
     volumes:
       - ./certs/ca/ca.crt:/certs/ca.crt:ro
       - ./certs/cnc-1:/certs/cnc:ro
+      - ./certs/klienci/cnc-1:/certs/klient:ro   # certyfikat klienta MQTT (T25, mTLS; CN = konto w ACL)
       - ./secrets/podpis/gcode-wydanie.pub:/certs/gcode-wydanie.pub:ro
-    env_file: [./secrets/cnc-1.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.11 } }
     depends_on: [fw-ot, broker-lokalny]
 
@@ -189,6 +192,8 @@ services:
       MQTT_HOST: 10.10.30.14
       MQTT_PORT: "8883"
       MQTT_CA: /certs/ca.crt
+      MQTT_CERT: /certs/klient/cnc-2.crt
+      MQTT_KEY: /certs/klient/cnc-2.key
       HTTP_PORT: "8443"
       HTTP_TLS_CERT: /certs/cnc/cnc-2.crt
       HTTP_TLS_KEY: /certs/cnc/cnc-2.key
@@ -197,8 +202,8 @@ services:
     volumes:
       - ./certs/ca/ca.crt:/certs/ca.crt:ro
       - ./certs/cnc-2:/certs/cnc:ro
+      - ./certs/klienci/cnc-2:/certs/klient:ro   # certyfikat klienta MQTT (T25, mTLS; CN = konto w ACL)
       - ./secrets/podpis/gcode-wydanie.pub:/certs/gcode-wydanie.pub:ro
-    env_file: [./secrets/cnc-2.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
     networks: { z1-komorka: { ipv4_address: 10.10.11.12 } }
     depends_on: [fw-ot, broker-lokalny]
 
@@ -207,10 +212,46 @@ services:
     hostname: plc-odpylanie
     command: ["python", "-m", "wtsim.plc"]
     healthcheck: *zdrowie-sim
-    environment: { BRAMA: 10.10.12.254, PLC_ID: plc-odpylanie, MQTT_HOST: 10.10.30.14, MQTT_PORT: "8883", MQTT_CA: /certs/ca.crt }
-    env_file: [./secrets/plc-odpylanie.env]   # MQTT_USER/MQTT_PASSWORD konta urządzenia (T11, poza repo)
+    environment:
+      BRAMA: 10.10.12.254
+      PLC_ID: plc-odpylanie
+      MQTT_HOST: 10.10.30.14
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      MQTT_CERT: /certs/klient/plc-odpylanie.crt
+      MQTT_KEY: /certs/klient/plc-odpylanie.key
+    volumes:
+      - ./certs/ca/ca.crt:/certs/ca.crt:ro
+      - ./certs/klienci/plc-odpylanie:/certs/klient:ro   # certyfikat klienta MQTT (T25, mTLS)
     networks: { z2-odpylanie: { ipv4_address: 10.10.12.21 } }
     depends_on: [fw-ot, broker-lokalny]
+
+  # A10: panel operatora HMI w strefie nadzoru (Z3, T35). Jedyna legalna ścieżka sterowania w v1: Modbus do PLC
+  # odpylania (C05, fw-ot przepuszcza 502 tylko z tego adresu) oraz podgląd i komendy START/STOP przez lokalny
+  # broker A14 kontem `hmi` (C06, przepływ N01; tylko to konto ma w ACL zapis w tematach komend). W tle panel
+  # czyta PLC co OKRES s i subskrybuje telemetrię; komendę i zapis cewki wydaje operator:
+  #   docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi komenda cnc-1 STOP
+  #   docker compose -f lab/v1/compose.yaml exec hmi python -m wtsim.hmi cewka 1 0
+  hmi:
+    <<: *sim
+    hostname: hmi
+    command: ["python", "-m", "wtsim.hmi"]
+    healthcheck: *zdrowie-sim
+    environment:
+      BRAMA: 10.10.20.254
+      HMI_ID: hmi
+      PLC_HOST: 10.10.12.21
+      MQTT_HOST: 10.10.30.14
+      MQTT_PORT: "8883"
+      MQTT_CA: /certs/ca.crt
+      MQTT_CERT: /certs/klient/hmi.crt
+      MQTT_KEY: /certs/klient/hmi.key
+      OKRES: "5"
+    volumes:
+      - ./certs/ca/ca.crt:/certs/ca.crt:ro
+      - ./certs/klienci/hmi:/certs/klient:ro   # certyfikat klienta MQTT (T25, mTLS)
+    networks: { z3-nadzor: { ipv4_address: 10.10.20.10 } }
+    depends_on: [fw-ot, broker-lokalny, plc-odpylanie]
 
   # A04: serwer projektów. W strefie operacji razem ze stacją CAD/CAM (przepływ F04 w jednej strefie).
   serwer:
@@ -258,7 +299,6 @@ services:
     volumes:
       - ./mosquitto/chmura.conf:/mosquitto/config/mosquitto.conf:ro
       - ./certs/chmura-mqtt:/mosquitto/certs:ro
-      - ./secrets/chmura_passwd:/mosquitto/secrets/chmura_passwd:ro
       - ./mosquitto/chmura-acl:/mosquitto/config/chmura-acl:ro
     networks: { z8-internet: { ipv4_address: 203.0.113.10 } }
     mem_limit: 32m
@@ -267,9 +307,8 @@ services:
   # A15: bramka Node-RED w IDMZ (Z5). Czyta broker A18 w IDMZ (dane wypychane z A14, C07), wybiera i
   # upraszcza pola, a wynik publikuje do brokera w chmurze A09 (C09 przez fw-it). Nie subskrybuje chmury
   # (F07), więc z chmury nie ma drogi powrotnej do OT, a bramka nie ma już żadnego kanału do Z4. Konto
-  # `bramka` ma w ACL tylko odczyt na A18 i zapis do wood-tech/chmura/# na A09. Hasło wstrzykuje env_file
-  # (poza repo), a dane logowania w przepływie to ${ENV} w flows_cred.json (bez sekretów w repo,
-  # credentialSecret:false).
+  # `bramka` ma w ACL tylko odczyt na A18 i zapis do wood-tech/chmura/# na A09. Loguje się certyfikatem
+  # klienta konta bramka (T25, mTLS; węzeł tls-config w flows.json), więc w przepływie nie ma haseł.
   # Root w kontenerze ustawia tylko trasę domyślną przez fw-it (A18 jest w tej samej sieci, TRASY nie ma),
   # a Node-RED działa jako node-red (lab/obrazy/bramka/start.sh); NET_ADMIN, SETUID i SETGID służą
   # skryptowi startowemu. Konfiguracja montowana tylko do odczytu, edytor i API admina wyłączone.
@@ -282,10 +321,10 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_ADMIN, SETUID, SETGID]
     environment: { BRAMA: 10.10.35.254 }
-    env_file: [./secrets/bramka.env]   # MQTT_USER/MQTT_PASSWORD konta bramki (T11/T12, poza repo)
     volumes:
       - ./bramka:/config:ro                       # flows.json, flows_cred.json, settings.js
       - ./certs/ca/ca.crt:/certs/ca.crt:ro        # CA do weryfikacji obu brokerów po TLS (poza /config ro)
+      - ./certs/klienci/bramka:/certs/klient:ro   # certyfikat klienta konta bramka na A18 i A09 (T25, mTLS)
     networks: { z5-idmz: { ipv4_address: 10.10.35.15 } }
     depends_on: [fw-it, broker-idmz, chmura-mqtt]
     mem_limit: 320m

@@ -1,0 +1,6 @@
+# Eksperyment T16: podmiana G-code w locie. Legalny SHA-256 blat-stolu.nc: 7633861ec8c20eaefcc9a85f6a22098be069b8c76e4ca82041faf51f3c9d3e25
+[A] WYNIK: podmiana z biura UDANA (v0)
+[B] WYNIK: z biura podmiana NIEUDANA (segmentacja) - zgodnie z oczekiwaniem
+[C] WYNIK: z wnetrza Z1 podmiana NIEUDANA (KO11: HTTPS i podpis wydania)
+[C] wstrzykniecie (bez podpisu): POST https://10.10.11.11:8443/program -> HTTP 403
+[C] wstrzykniecie (falszywy podpis): POST https://10.10.11.11:8443/program -> HTTP 403

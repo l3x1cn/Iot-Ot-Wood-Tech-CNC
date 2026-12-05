@@ -36,6 +36,7 @@ markers = [
     "pki: test TLS/PKI na działającym labie v1 (tests/security, `make test-pki`)",
     "acl: test kont i ACL MQTT na działającym labie v1 (tests/security, `make test-acl`)",
     "bramka: test bramki Node-RED do chmury na działającym labie v1 (tests/security, `make test-bramka`)",
+    "hmi: panel operatora HMI A10 w Z3, legalne sterowanie i odmowa z innych stref, T35 (tests/security, `make test-hmi`)",
     "tampering: eksperyment T16; lab wybiera `-m \"tampering and v0\"` albo `and v1` (tests/security, `make test-tampering` / `make test-tampering-v1`)",
     "dashboard: dashboard bezpieczeństwa T27 na labie v1 i lab/monitoring (tests/security, `make test-dashboard`)",
     "v0: test na działającym labie v0; marker nadaje tests/security/conftest.py według użytej fixture",
