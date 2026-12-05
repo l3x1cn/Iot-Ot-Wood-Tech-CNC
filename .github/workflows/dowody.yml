@@ -10,7 +10,7 @@ on:
       cel:
         description: "Cel make do uruchomienia"
         type: choice
-        options: [t16, t17, v0-analiza, v1-analiza]
+        options: [t16, t17, t26, v0-analiza, v1-analiza]
         default: t16
 
 permissions:

@@ -30,9 +30,9 @@ UP := up -d --wait --wait-timeout 120
 CZAS ?= 60
 
 .PHONY: help doctor lint unit gitleaks trivy-config trivy-obrazy obrazy obrazy-publikuj gh-ruleset pull test-security test-segmentacja test-pki test-acl test-bramka test-hmi \
-        test-v0 test-v1 test-tampering test-tampering-v1 \
+        test-v0 test-v1 test-tampering test-tampering-v1 test-odpylanie test-odpylanie-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
-        v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 \
+        v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 t26 \
         t27-up t27-down t27-esp32 test-dashboard
 
 help:
@@ -56,6 +56,9 @@ help:
 	@echo "make test-hmi      T35: panel HMI w Z3 steruje CNC i PLC, inne strefy nie (najpierw make v1-up-atak)"
 	@echo "make test-tampering    T16: podmiana G-code w locie udana w v0 (najpierw make v0-up-atak)"
 	@echo "make test-tampering-v1 T16: ten sam atak z biura i z wnetrza Z1 nieudany w v1 (najpierw make v1-up-atak)"
+	@echo "make test-odpylanie    T26: zapis cewki z biura wylacza odpylanie w v0 (najpierw make v0-up-atak)"
+	@echo "make test-odpylanie-v1 T26: z biura brak drogi do PLC, z panelu HMI zapis przechodzi (najpierw make v1-up-atak)"
+	@echo "make t26           eksperyment T26: falszywe wylaczenie odpylania w 3 pozycjach, pomiar pylu do evidence/etap-4/t26/ (ok. 6 min)"
 	@echo "make t16           eksperyment T16: nagranie 3 pozycji ataku i zrzuty do evidence/etap-4/ (ok. 4 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
 	@echo "make t17           T17: incydent z wnetrza Z1 w v1, slady ze wszystkich zrodel i os czasu w evidence/etap-4/ (ok. 6 min; po korekcie T28-T33 pozycja C jest nieudana, dowody sprzed korekty: commit 2539592)"
 	@echo "make t17-os-czasu  T17: os czasu od nowa z plikow t17-* w evidence/etap-4/ (bez labu)"
@@ -276,6 +279,16 @@ test-tampering-v1:
 	@mkdir -p reports
 	uv run --locked pytest tests/security -m "tampering and v1" -v --junitxml=reports/junit-tampering-v1.xml
 
+# Eksperyment T26: wyłączenie odpylania z biura w v0 (podzbiór make test-v0); najpierw make v0-up-atak.
+test-odpylanie:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m "odpylanie and v0" -v --junitxml=reports/junit-odpylanie.xml
+
+# Eksperyment T26 w v1: biuro bez drogi do PLC, panel HMI z zapisem (podzbiór make test-v1); najpierw make v1-up-atak.
+test-odpylanie-v1:
+	@mkdir -p reports
+	uv run --locked pytest tests/security -m "odpylanie and v1" -v --junitxml=reports/junit-odpylanie-v1.xml
+
 v0-up: $(ZBUDUJ)
 	$(V0) $(UP) cnc-1 cnc-2 plc-odpylanie serwer cad-stacja
 
@@ -371,6 +384,11 @@ v0-analiza:
 # skrypt zatrzymuje je na końcu.
 t16:
 	@bash scripts/eksperyment_t16.sh
+
+# Eksperyment T26: fałszywa komenda wyłączenia odpylania (cewka 0 PLC) z biura v0, z biura v1 i z panelu HMI v1.
+# Wynik: evidence/etap-4/t26/. Oba laby muszą być wyłączone (make v0-down v1-down); skrypt je zatrzymuje.
+t26:
+	@bash scripts/eksperyment_t26.sh
 
 # Logi incydentu T17: incydent z T16 (podmiana G-code z wnętrza strefy Z1, lab v1) z okresem normalnej pracy
 # przed i po ataku. Ślady obrabiarki, stacji CAD, brokera A14 (log i telemetria), zapory fw-ot, tablic ARP
