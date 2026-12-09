@@ -67,7 +67,8 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "noValue": "0"
         },
         "overrides": []
       }
@@ -124,7 +125,8 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "noValue": "0"
         },
         "overrides": []
       }
@@ -181,7 +183,8 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "noValue": "0"
         },
         "overrides": []
       }
@@ -299,5 +302,17 @@
       }
     }
   ],
-  "description": "T27: program_odrzucony, odrzucenia zapór i alarmy detektora z ostatniej godziny; dane z logów kontenerów (Alloy), bez połączeń do OT."
+  "description": "T27: program_odrzucony, odrzucenia zapór i alarmy detektora z ostatniej godziny; dane z logów kontenerów (Alloy), bez połączeń do OT.",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "wood-tech"
+      ],
+      "title": "Wood-Tech CNC",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ]
 }

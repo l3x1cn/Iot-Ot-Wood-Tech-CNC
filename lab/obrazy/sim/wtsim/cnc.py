@@ -26,7 +26,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from wtsim import podpis, zdrowie
-from wtsim.wspolne import klient_mqtt, log
+from wtsim.wspolne import klient_mqtt, log, log_telemetrii
 
 CNC_ID = os.environ.get("CNC_ID", "cnc-1")
 PREFIKS = os.environ.get("MQTT_PREFIKS", "wood-tech/hala1")
@@ -287,6 +287,7 @@ def main() -> None:
         if licznik % 10 == 0:
             stan = MASZYNA.stan()
             klient.publish(f"{PREFIKS}/{CNC_ID}/telemetria", json.dumps(stan), qos=0)
+            log_telemetrii(CNC_ID, licznik // 10, stan, pomin=("cnc", "sha256"))
             zdrowie.zglos(klient.is_connected())
             if stan["prad_A"] > PRAD_PRZECIAZENIE and not przeciazenie:
                 log(CNC_ID, "przeciazenie_wrzeciona", prad_A=stan["prad_A"], program=stan["program"])

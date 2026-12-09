@@ -1,0 +1,953 @@
+{
+  "uid": "wt-praca",
+  "title": "Praca zakładu",
+  "tags": [
+    "wood-tech",
+    "T44"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "wood-tech"
+      ],
+      "title": "Wood-Tech CNC",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Usługi labu z logami (5 min)",
+      "type": "stat",
+      "description": "Ile usług labu v1 zapisało coś w logu w ostatnich 5 minutach. Zero oznacza, że lab nie działa albo logi nie docierają do Loki (make t27-status).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count(sum by (usluga) (count_over_time({projekt=\"wt-v1\"}[5m])))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "id": 2,
+      "title": "Prąd wrzeciona teraz",
+      "type": "stat",
+      "description": "Ostatni odczyt prądu wrzeciona każdej obrabiarki (wiersz telemetria z logu, co 2 s). Próg ostrzeżenia 20 A.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (usluga) (last_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, prad_A | zdarzenie=\"telemetria\" | unwrap prad_A [1m]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": 3,
+      "title": "Stężenie pyłu teraz",
+      "type": "stat",
+      "description": "Ostatni odczyt stężenia pyłu ze sterownika odpylania. Powyżej 50 mg/m³ sterownik zgłasza alarm.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(last_over_time({projekt=\"wt-v1\", usluga=\"plc-odpylanie\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, pyl_mg_m3 | zdarzenie=\"telemetria\" | unwrap pyl_mg_m3 [1m]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "id": 4,
+      "title": "Programy zakończone (1 h)",
+      "type": "stat",
+      "description": "Programy G-code wykonane do końca na obu obrabiarkach: zdarzenie program_zakonczony.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"program_zakonczony\" | json zdarzenie | zdarzenie=\"program_zakonczony\" [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "id": 5,
+      "title": "Połączenia klientów MQTT (1 h)",
+      "type": "stat",
+      "description": "Nowe połączenia klientów na brokerach A14, A18 i w chmurze (wiersze New client connected w logach brokerów).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({projekt=\"wt-v1\", usluga=~\"broker-.*|chmura-mqtt\"} |= \"New client connected\" [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "id": 6,
+      "title": "Prąd wrzeciona",
+      "type": "timeseries",
+      "description": "Prąd wrzeciona obu obrabiarek z wierszy telemetria. Linia progu 20 A to ostrzeżenie o przeciążeniu (wskaźnik W4 incydentu z T17).",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (usluga) (max_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, prad_A | zdarzenie=\"telemetria\" | unwrap prad_A [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "amp",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 16,
+        "h": 8
+      }
+    },
+    {
+      "id": 7,
+      "title": "Temperatura wrzeciona",
+      "type": "timeseries",
+      "description": "Temperatura wrzeciona obu obrabiarek.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (usluga) (max_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, temperatura_C | zdarzenie=\"telemetria\" | unwrap temperatura_C [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "id": 8,
+      "title": "Obroty wrzeciona",
+      "type": "timeseries",
+      "description": "Obroty wrzeciona z telemetrii; zero oznacza postój między programami.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (usluga) (max_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, obroty_rpm | zdarzenie=\"telemetria\" | unwrap obroty_rpm [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "rotrpm"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 9,
+      "title": "Posuw",
+      "type": "timeseries",
+      "description": "Posuw z telemetrii [mm/min]. Podmieniony program z T16 widać tu jako skok z 3000 do 9000 mm/min.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (usluga) (max_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, posuw_mm_min | zdarzenie=\"telemetria\" | unwrap posuw_mm_min [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 10,
+      "title": "Programy wczytane i zakończone",
+      "type": "timeseries",
+      "description": "Liczba zdarzeń program_wczytany i program_zakonczony w kolejnych przedziałach.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (zdarzenie) (count_over_time({projekt=\"wt-v1\", usluga=~\"cnc-.*\"} |~ \"program_(wczytany|zakonczony)\" | json zdarzenie | zdarzenie=~\"program_(wczytany|zakonczony)\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{zdarzenie}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 11,
+      "title": "Odpylanie: stężenie pyłu",
+      "type": "timeseries",
+      "description": "Stężenie pyłu [mg/m³] ze sterownika odpylania. Linia 50 mg/m³ to próg alarmu sterownika (atak z T26 wyłącza wentylator i stężenie rośnie).",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(max_over_time({projekt=\"wt-v1\", usluga=\"plc-odpylanie\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, pyl_mg_m3 | zdarzenie=\"telemetria\" | unwrap pyl_mg_m3 [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "pył"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 12,
+      "title": "Odpylanie: obroty wentylatora",
+      "type": "timeseries",
+      "description": "Obroty wentylatora wyciągu; spadek do zera przy pracujących obrabiarkach to wyłączone odpylanie.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(max_over_time({projekt=\"wt-v1\", usluga=\"plc-odpylanie\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, obroty_rpm | zdarzenie=\"telemetria\" | unwrap obroty_rpm [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "wentylator"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "rotrpm"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 20,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 13,
+      "title": "Odpylanie: podciśnienie",
+      "type": "timeseries",
+      "description": "Podciśnienie w instalacji wyciągowej.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(max_over_time({projekt=\"wt-v1\", usluga=\"plc-odpylanie\"} |= \"\\\"telemetria\\\"\" | json zdarzenie, podcisnienie_Pa | zdarzenie=\"telemetria\" | unwrap podcisnienie_Pa [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "podciśnienie"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "pressurepa"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 20,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 14,
+      "title": "Brokery MQTT: połączenia i rozłączenia klientów",
+      "type": "timeseries",
+      "description": "Wiersze logów brokerów A14 (broker-lokalny), A18 (broker-idmz) i chmury o połączeniach i rozłączeniach. W spokojnej pracy klienci łączą się raz, więc słupki poza startem labu oznaczają zrywane połączenia.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (usluga) (count_over_time({projekt=\"wt-v1\", usluga=~\"broker-.*|chmura-mqtt\"} |~ \"New client connected|disconnected|closed its connection|has exceeded timeout\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 15,
+      "title": "Telemetria urządzeń (wiersze na minutę)",
+      "type": "timeseries",
+      "description": "Ile wierszy telemetrii zapisało każde urządzenie w ostatniej minucie (norma: 30 przy zapisie co 2 s). Ten sam odczyt urządzenie publikuje po MQTT co sekundę, więc spadek do zera oznacza zatrzymany symulator.",
+      "interval": "5s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (usluga) (count_over_time({projekt=\"wt-v1\"} |= \"\\\"telemetria\\\"\" | json zdarzenie | zdarzenie=\"telemetria\" [1m]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 16,
+      "title": "Aktywność usług (wiersze logów, 5 min)",
+      "type": "bargauge",
+      "description": "Wiersze logów każdej usługi labu v1 z ostatnich 5 minut. Usługa bez słupka nic nie zapisała: zapory piszą tylko przy odrzuceniach, a serwer plików przy pobraniach, więc brak słupka nie musi być awarią.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (usluga) (count_over_time({projekt=\"wt-v1\"}[5m]))",
+          "queryType": "range",
+          "legendFormat": "{{usluga}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 10
+      }
+    },
+    {
+      "id": 17,
+      "title": "Zdarzenia pracy",
+      "type": "logs",
+      "description": "Zdarzenia obrabiarek, sterownika, stacji CAD i panelu HMI bez wierszy telemetrii: wysłane, wczytane i zakończone programy, komendy, zmiany cewek.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{projekt=\"wt-v1\", usluga=~\"cnc-.*|plc-odpylanie|cad-stacja|hmi\"} != \"\\\"telemetria\\\"\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "w": 8,
+        "h": 10
+      }
+    },
+    {
+      "id": 18,
+      "title": "Logi brokerów MQTT",
+      "type": "logs",
+      "description": "Połączenia klientów, most A14 do A18 i odmowy na brokerach.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{projekt=\"wt-v1\", usluga=~\"broker-.*|chmura-mqtt\"}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 34,
+        "w": 8,
+        "h": 10
+      }
+    }
+  ],
+  "description": "T44: ciągły przebieg pracy zakładu: telemetria obrabiarek i odpylania, brokery MQTT i aktywność usług; dane z logów kontenerów (Alloy), bez połączeń do OT."
+}

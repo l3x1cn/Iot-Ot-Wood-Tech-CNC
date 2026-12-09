@@ -20,7 +20,7 @@ from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
 from wtsim import zdrowie
-from wtsim.wspolne import klient_mqtt, log
+from wtsim.wspolne import klient_mqtt, log, log_telemetrii
 
 PLC_ID = os.environ.get("PLC_ID", "plc-odpylanie")
 PREFIKS = os.environ.get("MQTT_PREFIKS", "wood-tech/hala1")
@@ -45,6 +45,7 @@ async def proces(pamiec) -> None:
     klient = klient_mqtt(PLC_ID)
     obroty, pyl = 0.0, 5.0
     poprzednie = None
+    sekunda = 0
     while True:
         wentylator, przepustnica = await pamiec.async_getValues(0, CEWKI, 0, 2)
         if (wentylator, przepustnica) != poprzednie:
@@ -66,6 +67,8 @@ async def proces(pamiec) -> None:
             "pyl_mg_m3": round(pyl, 1),
         }
         klient.publish(f"{PREFIKS}/odpylanie/stan", json.dumps(stan), qos=0)
+        sekunda += 1
+        log_telemetrii(PLC_ID, sekunda, stan, pomin=("plc",))
         zdrowie.zglos(klient.is_connected())
         if pyl > 50:
             log(PLC_ID, "alarm_stezenie_pylu", pyl_mg_m3=round(pyl, 1))

@@ -6,11 +6,14 @@
 # trasy do niej, więc ani dashboard nie łączy się z OT, ani OT z dashboardem (KO12, test_dashboard.py).
 # Logi kontenerów labu v1 mają etykiety compose dzięki `logging: *logi` w lab/v1/compose.yaml.
 #
-# Widok: http://127.0.0.1:3000 (tylko z hosta; przez SSH: ssh -L 3000:127.0.0.1:3000 <debian>), dashboard
-# „Bezpieczeństwo zakładu”. Grafana bez logowania (anonimowy podgląd), Loki na 127.0.0.1:3100 dla testów.
+# Widok: http://127.0.0.1:3000 (tylko z hosta; przez SSH: ssh -L 3000:127.0.0.1:3000 <debian>). Strona startowa to
+# dashboard „Praca zakładu” (T44: telemetria, MQTT, aktywność usług), obok niego „Bezpieczeństwo zakładu” (T27).
+# Grafana bez logowania (anonimowy podgląd), Loki na 127.0.0.1:3100 dla testów.
+# Katalog logów Dockera na hoście podaje Makefile w WT_LOGI_DOCKERA (docker info: DockerRootDir), bo przy innym
+# data-root albo Dockerze rootless domyślne /var/lib/docker/containers jest puste i dashboard nie ma danych.
 # Dane trzymamy w pamięci (tmpfs): po make t27-down dashboard startuje od zera i znowu czyta logi kontenerów.
 #
-# Uruchomienie: make t27-up (po make v1-up albo v1-up-atak), make t27-down.
+# Uruchomienie: make up (lab v1 i dashboard) albo make t27-up po make v1-up / v1-up-atak; make t27-down.
 name: wt-monitoring
 
 networks:
@@ -44,7 +47,7 @@ services:
     tmpfs: ["/var/lib/alloy/data", "/tmp"]
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ${WT_LOGI_DOCKERA:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
     networks: { monitoring: { ipv4_address: 192.168.250.11 } }
     depends_on: [loki]
     mem_limit: 192m
@@ -65,7 +68,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/bezpieczenstwo.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/praca.json
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
