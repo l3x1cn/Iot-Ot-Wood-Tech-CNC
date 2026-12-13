@@ -33,9 +33,12 @@ CZAS ?= 60
         test-v0 test-v1 test-tampering test-tampering-v1 test-odpylanie test-odpylanie-v1 \
         v0-up v0-up-atak v0-down v0-status v0-logs v0-mqtt v0-capture v0-nagranie v0-przeplywy v0-analiza \
         v1-certs v1-podpisy v1-up v1-up-atak v1-down v1-status v1-logs v1-analiza t16 t17 t17-os-czasu t19 t20 t21 t26 \
-        t27-up t27-down t27-esp32 test-dashboard demo-weryfikuj demo-paczka demo-wczytaj
+        up up-atak down t27-up t27-down t27-status t27-esp32 test-dashboard demo-weryfikuj demo-paczka demo-wczytaj
 
 help:
+	@echo "make up            caly lab v1 razem z dashboardem (v1-up i t27-up); widok: http://127.0.0.1:3000"
+	@echo "make up-atak       jak make up, plus przejety komputer biurowy (v1-up-atak i t27-up)"
+	@echo "make down          zatrzymuje dashboard i lab v1"
 	@echo "make doctor        narzedzia z mise.toml, Docker bez sudo, compose, pamiec"
 	@echo "make lint          ruff, shellcheck, hadolint, actionlint, zizmor"
 	@echo "make unit          testy jednostkowe i dokumentacji (pusty zbior testow to blad)"
@@ -71,6 +74,7 @@ help:
 	@echo "make t27-up        T27: dashboard bezpieczenstwa (Grafana, Loki, Alloy) na http://127.0.0.1:3000, logi labu z hosta"
 	@echo "make t27-esp32     T27: powtorka logu UART ESP32 z T21 (UART=$(UART)) do dashboardu"
 	@echo "make t27-down      T27: zatrzymuje dashboard"
+	@echo "make t27-status    czy logi labu v1 docieraja do Loki (wiersze na usluge z ostatnich 5 min)"
 	@echo "make test-dashboard T27: testy dashboardu na dzialajacym labie v1 (najpierw make v1-up-atak t27-up)"
 	@echo "make v0-up         lab v0 (siec niebezpieczna): router, chmura MQTT, CNC x2, PLC, serwer, stacja CAD"
 	@echo "make v0-up-atak    jak v0-up, plus przejety komputer biurowy (biuro-pc)"
@@ -260,11 +264,29 @@ test-bramka:
 # logów kontenerów z hosta i wypycha je do Loki, Grafana pokazuje widok z ostatniej godziny na 127.0.0.1:3000.
 MONITORING := docker compose -f lab/monitoring/compose.yaml
 UART ?= evidence/etap-5/t21-uart.log
+# Katalog logów kontenerów na hoście: z docker info, bo przy innym data-root albo Dockerze rootless nie jest to
+# /var/lib/docker/containers, a wtedy Alloy czytałby pusty katalog i dashboard nie miałby danych.
+ifndef WT_LOGI_DOCKERA
+WT_LOGI_DOCKERA := $(shell docker info --format '{{.DockerRootDir}}' 2>/dev/null | grep . || echo /var/lib/docker)/containers
+endif
+export WT_LOGI_DOCKERA
 t27-up:
 	$(MONITORING) up -d --wait --wait-timeout 120
 	@for i in $$(seq 60); do curl -fs http://127.0.0.1:3100/ready >/dev/null && break; sleep 2; done; \
 	  curl -fs http://127.0.0.1:3100/ready >/dev/null || { echo "Loki nie jest gotowe"; exit 1; }
-	@echo "dashboard: http://127.0.0.1:3000 (Bezpieczenstwo zakladu)"
+	@echo "dashboard: http://127.0.0.1:3000 (Praca zakladu, Bezpieczenstwo zakladu)"
+
+# Czy logi labu v1 docierają do Loki: wiersze na usługę z ostatnich 5 min. Czeka do 60 s na pierwsze wiersze
+# (Alloy zaczyna czytać pliki kilka sekund po starcie); brak wierszy to błąd z podpowiedzią, gdzie szukać.
+t27-status:
+	@python3 scripts/stan_dashboardu.py
+
+# Cały lab v1 razem z dashboardem jednym poleceniem (T44).
+up: v1-up t27-up t27-status
+
+up-atak: v1-up-atak t27-up t27-status
+
+down: t27-down v1-down
 
 t27-down:
 	$(MONITORING) down

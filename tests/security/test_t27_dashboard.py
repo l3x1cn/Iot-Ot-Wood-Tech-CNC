@@ -16,6 +16,7 @@ Uruchomienie: make v1-up-atak t27-up, potem make test-dashboard (albo make test-
 
 import json
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 
@@ -27,6 +28,7 @@ pytestmark = pytest.mark.dashboard
 
 LOKI = "http://127.0.0.1:3100"
 DASHBOARD = KORZEN / "lab/monitoring/grafana/dashboards/bezpieczenstwo.json"
+PRACA = KORZEN / "lab/monitoring/grafana/dashboards/praca.json"
 MONITORING = ["docker", "compose", "-f", str(KORZEN / "lab/monitoring/compose.yaml")]
 LOKI_W_SIECI = "192.168.250.10"
 CNC_1 = "10.10.11.11"
@@ -134,3 +136,40 @@ def test_ot_nie_ma_drogi_do_dashboardu(v1: Lab, loki: None) -> None:
     """Z obrabiarki w Z1 Loki dashboardu jest nieosiągalny: zdarzenia nie płyną siecią z OT."""
     wynik = polacz_tcp(v1, "cnc-1", LOKI_W_SIECI, 3100, python="python")
     assert wynik in {"TIMEOUT", "NIEOSIAGALNY"}, f"z cnc-1 jest droga do Loki: {wynik}"
+
+
+def serie(wyrazenie: str) -> dict[str, float]:
+    """Wynik zapytania instant w Loki: usługa (albo pusty napis) → wartość."""
+    adres = f"{LOKI}/loki/api/v1/query?" + urllib.parse.urlencode({"query": wyrazenie})
+    with urllib.request.urlopen(adres, timeout=10) as odpowiedz:
+        dane = json.load(odpowiedz)
+    assert dane["status"] == "success", dane
+    return {seria["metric"].get("usluga", ""): float(seria["value"][1]) for seria in dane["data"]["result"]}
+
+
+def test_dashboard_pracy_ma_dane_w_zwyklej_pracy(v1: Lab, loki: None) -> None:
+    """T44: bez żadnego ataku panele dashboardu pracy mają dane: prąd obu obrabiarek, pył i aktywne usługi."""
+    panele = {p["title"]: p for p in json.loads(PRACA.read_text(encoding="utf-8"))["panels"]}
+
+    def wyrazenie(tytul: str) -> str:
+        return panele[tytul]["targets"][0]["expr"]
+
+    prad: dict[str, float] = {}
+    for _ in range(30):
+        prad = serie(wyrazenie("Prąd wrzeciona teraz"))
+        if set(prad) == {"cnc-1", "cnc-2"}:
+            break
+        time.sleep(2)
+    assert set(prad) == {"cnc-1", "cnc-2"}, f"brak telemetrii obrabiarek w Loki: {prad}"
+    assert all(wartosc > 0 for wartosc in prad.values())
+
+    assert wartosc(wyrazenie("Stężenie pyłu teraz")) > 0
+    assert wartosc(wyrazenie("Usługi labu z logami (5 min)")) >= 5
+    aktywne = serie(wyrazenie("Aktywność usług (wiersze logów, 5 min)"))
+    assert {"cnc-1", "cnc-2", "plc-odpylanie", "cad-stacja"} <= set(aktywne)
+    na_minute = serie('sum by (usluga) (count_over_time({projekt="wt-v1"} |= "\\"telemetria\\"" [1m]))')
+    assert {"cnc-1", "cnc-2", "plc-odpylanie"} <= set(na_minute)
+    # Dashboard jest stroną startową Grafany i ma oba widoki.
+    with urllib.request.urlopen("http://127.0.0.1:3000/api/search?type=dash-db", timeout=10) as odpowiedz:
+        uidy = {d["uid"] for d in json.load(odpowiedz)}
+    assert {"wt-praca", "wt-bezpieczenstwo"} <= uidy

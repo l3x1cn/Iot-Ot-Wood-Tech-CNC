@@ -9,7 +9,10 @@ i reguły zapór v1. Pilnuje, żeby:
 - każda usługa labu v1 pisała logi json-file z etykietami compose, z których Alloy bierze nazwę usługi,
 - widok obejmował `program_odrzucony`, odrzucenia zapór i alarmy ESP32 z ostatniej godziny,
 - obrazy dashboardu były przypięte skrótem sha256,
-- zapory wypisywały licznik odrzuceń w formacie, którego szuka panel.
+- zapory wypisywały licznik odrzuceń w formacie, którego szuka panel,
+- dashboard pracy zakładu (T44) był stroną startową, czytał pola, które symulatory naprawdę zapisują w wierszu
+  `telemetria`, a lab v1 ten wiersz włączał,
+- `make up` stawiał lab v1 razem z dashboardem.
 """
 
 import ipaddress
@@ -27,6 +30,14 @@ ALLOY = (KORZEN / "lab/monitoring/alloy/config.alloy").read_text(encoding="utf-8
 DASHBOARD = json.loads((KORZEN / "lab/monitoring/grafana/dashboards/bezpieczenstwo.json").read_text(encoding="utf-8"))
 STREFY = tabela(KORZEN / "docs/architektura/strefy-i-conduity.md", "## Strefy")
 ROUTER = (KORZEN / "lab/obrazy/router/start.sh").read_text(encoding="utf-8")
+KATALOG_DASHBOARDOW = KORZEN / "lab/monitoring/grafana/dashboards"
+PRACA = json.loads((KATALOG_DASHBOARDOW / "praca.json").read_text(encoding="utf-8"))
+MAKEFILE = (KORZEN / "Makefile").read_text(encoding="utf-8")
+SYMULATORY = {
+    "cnc": (KORZEN / "lab/obrazy/sim/wtsim/cnc.py").read_text(encoding="utf-8"),
+    "plc": (KORZEN / "lab/obrazy/sim/wtsim/plc.py").read_text(encoding="utf-8"),
+}
+LOGI_DOCKERA = "/var/lib/docker/containers"
 
 SIEC_DASHBOARDU = MONITORING["networks"]["monitoring"]["ipam"]["config"]
 PODSIECI_DASHBOARDU = [ipaddress.ip_network(s["subnet"]) for s in SIEC_DASHBOARDU]
@@ -59,8 +70,16 @@ def test_brak_api_dockera_i_logi_tylko_do_odczytu():
     for nazwa, usluga in MONITORING["services"].items():
         for wolumen in usluga.get("volumes", []):
             assert "docker.sock" not in wolumen, f"{nazwa}: dostęp do API Dockera"
-            if wolumen.startswith("/var/lib/docker"):
-                assert wolumen.endswith(":ro"), f"{nazwa}: {wolumen} nie tylko do odczytu"
+            if LOGI_DOCKERA in wolumen:
+                assert wolumen.endswith(f":{LOGI_DOCKERA}:ro"), f"{nazwa}: {wolumen} nie tylko do odczytu"
+
+
+def test_katalog_logow_dockera_z_makefile():
+    """Alloy montuje katalog z WT_LOGI_DOCKERA (Makefile: DockerRootDir), z domyślnym /var/lib/docker/containers."""
+    wolumeny = MONITORING["services"]["alloy"]["volumes"]
+    assert f"${{WT_LOGI_DOCKERA:-{LOGI_DOCKERA}}}:{LOGI_DOCKERA}:ro" in wolumeny
+    assert re.search(r"^WT_LOGI_DOCKERA := .*DockerRootDir.*/containers$", MAKEFILE, re.MULTILINE)
+    assert re.search(r"^export WT_LOGI_DOCKERA$", MAKEFILE, re.MULTILINE)
 
 
 @pytest.mark.parametrize("usluga", sorted(V1["services"]), ids=str)
@@ -106,3 +125,67 @@ def test_porty_tylko_na_localhost(usluga):
 def test_zapora_wypisuje_licznik_odrzucen():
     assert '"zdarzenie":"odrzucone_pakiety"' in ROUTER
     assert '"przyrost":%s' in ROUTER
+
+
+def test_strona_startowa_to_istniejacy_dashboard_pracy():
+    sciezka = MONITORING["services"]["grafana"]["environment"]["GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH"]
+    assert sciezka == "/var/lib/grafana-dashboards/praca.json"
+    assert "./grafana/dashboards:/var/lib/grafana-dashboards:ro" in MONITORING["services"]["grafana"]["volumes"]
+    assert PRACA["uid"] != DASHBOARD["uid"]
+
+
+@pytest.mark.parametrize("dashboard", [DASHBOARD, PRACA], ids=lambda d: d["uid"])
+def test_dashboardy_maja_odnosnik_do_siebie_i_zero_zamiast_braku_danych(dashboard):
+    assert "wood-tech" in dashboard["tags"]
+    assert any(o["type"] == "dashboards" and o["tags"] == ["wood-tech"] for o in dashboard["links"])
+    identyfikatory = [p["id"] for p in dashboard["panels"]]
+    assert len(identyfikatory) == len(set(identyfikatory))
+    for panel in dashboard["panels"]:
+        assert panel["datasource"] == {"type": "loki", "uid": "loki"}
+        if panel["type"] == "stat":
+            assert panel["fieldConfig"]["defaults"]["noValue"] == "0", f"{panel['title']}: pusty zamiast zera"
+
+
+@pytest.mark.parametrize(
+    ("pole", "symulator", "usluga"),
+    [
+        ("prad_A", "cnc", 'usluga=~"cnc-.*"'),
+        ("temperatura_C", "cnc", 'usluga=~"cnc-.*"'),
+        ("obroty_rpm", "cnc", 'usluga=~"cnc-.*"'),
+        ("posuw_mm_min", "cnc", 'usluga=~"cnc-.*"'),
+        ("pyl_mg_m3", "plc", 'usluga="plc-odpylanie"'),
+        ("obroty_rpm", "plc", 'usluga="plc-odpylanie"'),
+        ("podcisnienie_Pa", "plc", 'usluga="plc-odpylanie"'),
+    ],
+)
+def test_dashboard_pracy_czyta_pola_telemetrii_symulatorow(pole, symulator, usluga):
+    """Każde pole ma panel z odczytem z wiersza `telemetria`, a symulator to pole naprawdę wypisuje."""
+    wyrazenia = [c["expr"] for p in PRACA["panels"] for c in p["targets"]]
+    pasujace = [w for w in wyrazenia if f"unwrap {pole}" in w and usluga in w]
+    assert pasujace, f"brak panelu z polem {pole} dla {usluga}"
+    for wyrazenie in pasujace:
+        assert 'zdarzenie="telemetria"' in wyrazenie
+    assert f'"{pole}"' in SYMULATORY[symulator]
+    assert "log_telemetrii(" in SYMULATORY[symulator]
+
+
+def test_dashboard_pracy_pokazuje_mqtt_i_aktywnosc_uslug():
+    tytuly = " | ".join(p["title"] for p in PRACA["panels"])
+    for fragment in ("Brokery MQTT", "Telemetria urządzeń", "Aktywność usług", "Usługi labu z logami"):
+        assert fragment in tytuly
+    (brokery,) = [p for p in PRACA["panels"] if p["title"].startswith("Brokery MQTT")]
+    assert 'usluga=~"broker-.*|chmura-mqtt"' in brokery["targets"][0]["expr"]
+
+
+@pytest.mark.parametrize("usluga", ["cnc-1", "cnc-2", "plc-odpylanie"])
+def test_lab_v1_zapisuje_telemetrie_w_logu(usluga):
+    assert int(V1["services"][usluga]["environment"]["LOG_TELEMETRII_S"]) > 0
+
+
+def test_make_up_stawia_lab_i_dashboard():
+    (cele,) = re.findall(r"^up: (.+)$", MAKEFILE, re.MULTILINE)
+    assert cele.split()[:2] == ["v1-up", "t27-up"]
+    (cele_atak,) = re.findall(r"^up-atak: (.+)$", MAKEFILE, re.MULTILINE)
+    assert cele_atak.split()[:2] == ["v1-up-atak", "t27-up"]
+    (cele_down,) = re.findall(r"^down: (.+)$", MAKEFILE, re.MULTILINE)
+    assert set(cele_down.split()) == {"t27-down", "v1-down"}

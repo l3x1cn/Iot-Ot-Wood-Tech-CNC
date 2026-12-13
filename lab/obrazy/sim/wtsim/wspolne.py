@@ -14,6 +14,17 @@ def log(zrodlo: str, zdarzenie: str, **pola) -> None:
     print(json.dumps(rekord, ensure_ascii=False), file=sys.stdout, flush=True)
 
 
+# T44: co ile sekund symulator dopisuje do logu wiersz `telemetria` (0 = wcale). Dashboard pracy zakładu czyta logi
+# kontenerów z hosta, więc bieżące odczyty trafiają do niego bez połączenia z brokerem ani ze strefami OT.
+LOG_TELEMETRII_S = int(os.environ.get("LOG_TELEMETRII_S", "0"))
+
+
+def log_telemetrii(zrodlo: str, sekunda: int, stan: dict, pomin: tuple[str, ...] = ()) -> None:
+    """Wiersz `telemetria` ze stanem urządzenia co LOG_TELEMETRII_S sekund; `sekunda` to licznik odczytów 1 Hz."""
+    if LOG_TELEMETRII_S > 0 and sekunda % LOG_TELEMETRII_S == 0:
+        log(zrodlo, "telemetria", **{pole: wartosc for pole, wartosc in stan.items() if pole not in pomin})
+
+
 def klient_mqtt(identyfikator: str, on_message=None, subskrypcje: tuple[str, ...] = ()) -> mqtt.Client:
     """Klient MQTT z ustawień środowiska. W v0: bez TLS, bez hasła, połączenie wprost do chmury."""
     host = os.environ.get("MQTT_HOST", "localhost")

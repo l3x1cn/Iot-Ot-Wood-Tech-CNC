@@ -163,6 +163,7 @@ services:
     environment:
       BRAMA: 10.10.11.254
       CNC_ID: cnc-1
+      LOG_TELEMETRII_S: "2"   # T44: wiersz telemetrii w logu co 2 s dla dashboardu pracy (lab/monitoring)
       MQTT_HOST: 10.10.30.14
       MQTT_PORT: "8883"
       MQTT_CA: /certs/ca.crt
@@ -189,6 +190,7 @@ services:
     environment:
       BRAMA: 10.10.11.254
       CNC_ID: cnc-2
+      LOG_TELEMETRII_S: "2"   # T44: wiersz telemetrii w logu co 2 s dla dashboardu pracy (lab/monitoring)
       MQTT_HOST: 10.10.30.14
       MQTT_PORT: "8883"
       MQTT_CA: /certs/ca.crt
@@ -215,6 +217,7 @@ services:
     environment:
       BRAMA: 10.10.12.254
       PLC_ID: plc-odpylanie
+      LOG_TELEMETRII_S: "2"   # T44: wiersz telemetrii w logu co 2 s dla dashboardu pracy (lab/monitoring)
       MQTT_HOST: 10.10.30.14
       MQTT_PORT: "8883"
       MQTT_CA: /certs/ca.crt

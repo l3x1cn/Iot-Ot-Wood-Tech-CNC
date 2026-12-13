@@ -177,7 +177,9 @@ odrzuca program: odpowiada HTTP 403 i zapisuje zdarzenie `program_odrzucony`.
 ## Dashboard bezpieczeństwa (T27)
 
 ```bash
-make t27-up          # po make v1-up albo v1-up-atak; widok http://127.0.0.1:3000
+make up              # lab v1 i dashboard jednym poleceniem (make up-atak: z biuro-pc; make down zatrzymuje oba)
+make t27-up          # sam dashboard, po make v1-up albo v1-up-atak; widok http://127.0.0.1:3000
+make t27-status      # czy logi labu docierają do Loki
 make t27-esp32       # powtórka logu UART ESP32 z T21
 make test-dashboard
 make t27-down
