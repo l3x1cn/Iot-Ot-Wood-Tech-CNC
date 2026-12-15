@@ -19,7 +19,7 @@ networks:
 
 services:
   loki:
-    image: grafana/loki:3.6.3@sha256:cd6e176883a90c21755f0315688668991634143423f75bdedfef41441b0fdc3c
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     command: ["-config.file=/etc/loki/loki.yaml"]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -35,7 +35,7 @@ services:
 
   # Alloy czyta pliki logów Dockera jako root (pliki *-json.log mają prawa 0640 root), tylko do odczytu.
   alloy:
-    image: grafana/alloy:v1.12.2@sha256:f94b1c82957accb77cd11385fd5e3600758ef1b1ab79557c97319ad28590735a
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:12.3.1@sha256:2175aaa91c96733d86d31cf270d5310b278654b03f5718c59de12a865380a31f
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
