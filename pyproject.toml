@@ -5,7 +5,7 @@ description = "Cyber-Ochrona IoT/OT: symulowana fabryka mebli Wood-Tech CNC"
 requires-python = "==3.13.*"
 # Zależności obrazu symulatorów (lab/obrazy/sim): obraz instaluje je z uv.lock.
 dependencies = [
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
     "paho-mqtt==2.2.0",
     "pymodbus==3.16.2",
     "pyroute2==0.9.7",
